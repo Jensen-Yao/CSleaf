@@ -45,7 +45,18 @@ function FileTreePanel() {
   if (!tree) return <div className="log-empty">{t('loading')}</div>;
 
   return (
-    <div onContextMenu={e => { if (e.target === e.currentTarget) { e.preventDefault(); } }}>
+    <div
+      style={{ minHeight: '100%' }}
+      onContextMenu={e => { if (e.target === e.currentTarget) { e.preventDefault(); } }}
+      onDragOver={e => {
+        if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+      }}
+      onDrop={async e => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        try { await uploadFiles('', [...e.dataTransfer.files]); }
+        catch (error) { useStore.getState().toast(error.message, 'error'); }
+      }}>
       <div style={{ display: 'flex', gap: 2, marginBottom: 6, justifyContent: 'flex-end' }}>
         <button className="icon-btn" style={{ width: 25, height: 25 }} title={t('newFile')}
           onClick={() => NewEntryPrompt('file', '')}>
@@ -62,7 +73,7 @@ function FileTreePanel() {
         <input hidden multiple type="file" ref={fileInputRef}
           onChange={e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) uploadFiles(uploadDir, files); }} />
       </div>
-      <TreeNode node={tree} depth={0} />
+      <TreeNode node={tree} depth={0} onUpload={dir => { setUploadDir(dir); fileInputRef.current?.click(); }} />
     </div>
   );
 }
@@ -76,7 +87,7 @@ async function NewEntryPrompt(type, parentPath) {
     title: type === 'file' ? t('newFile') : t('newFolder'),
     label: t('name'),
     placeholder: type === 'file' ? 'new-section.tex' : 'figures',
-    okText: lang === 'zh' ? '创建' : 'Create',
+    okText: lang === 'zh-TW' ? '建立' : lang === 'zh-CN' ? '创建' : 'Create',
     onOk: async (name) => {
       if (!name) return;
       const path = parentPath ? `${parentPath}/${name}` : name;
@@ -93,7 +104,7 @@ function fileIconClass(name) {
   return 'var(--text2)';
 }
 
-function TreeNode({ node, depth }) {
+function TreeNode({ node, depth, onUpload }) {
   const [open, setOpen] = useState(depth < 2);
   const [ctx, setCtx] = useState(null);
   const s = useStore();
@@ -126,6 +137,8 @@ function TreeNode({ node, depth }) {
       NewEntryPrompt('file', isRoot ? '' : node.path);
     } else if (action === 'newfolder') {
       NewEntryPrompt('folder', isRoot ? '' : node.path);
+    } else if (action === 'upload') {
+      onUpload(isRoot ? '' : node.path);
     } else if (action === 'setmain') {
       await st.setMainFile(node.path);
     }
@@ -136,14 +149,31 @@ function TreeNode({ node, depth }) {
       <div>
         <div className={`tree-item ${isRoot ? 'is-main' : ''}`}
           style={{ paddingLeft: 8 + depth * 13 }}
+          draggable={!isRoot}
+          onDragStart={e => { if (!isRoot) { e.dataTransfer.setData('application/x-csleaf-path', node.path); e.dataTransfer.effectAllowed = 'move'; } }}
           onClick={() => setOpen(o => !o)}
+          onDragOver={e => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = e.dataTransfer.types.includes('application/x-csleaf-path') ? 'move' : 'copy';
+          }}
+          onDrop={async e => {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetDir = isRoot ? '' : node.path;
+            const source = e.dataTransfer.getData('application/x-csleaf-path');
+            try {
+              if (source) await s.moveEntry(source, targetDir);
+              else if (e.dataTransfer.files.length) await s.uploadFiles(targetDir, [...e.dataTransfer.files]);
+              setOpen(true);
+            } catch (error) { s.toast(error.message, 'error'); }
+          }}
           onContextMenu={e => { if (isRoot) return; e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, node, action: onEntryAction }); }}>
           {!isRoot && <ChevronIcon className={`tree-caret ${open ? 'open' : ''}`} />}
           <FolderIcon open={open} style={{ color: 'var(--accent)' }} />
           <span className="tree-name">{node.name}</span>
         </div>
         {open && (node.children || []).map(child =>
-          <TreeNode key={child.path} node={child} depth={depth + 1} />)}
+          <TreeNode key={child.path} node={child} depth={depth + 1} onUpload={onUpload} />)}
         {ctx && <TreeContextMenu {...ctx} onClose={() => setCtx(null)} />}
       </div>
     );
@@ -156,8 +186,11 @@ function TreeNode({ node, depth }) {
     <div>
       <div className={`tree-item ${active ? 'active' : ''} ${isMain ? 'is-main' : ''}`}
         style={{ paddingLeft: 8 + depth * 13 }}
+        draggable
+        onDragStart={e => { e.dataTransfer.setData('application/x-csleaf-path', node.path); e.dataTransfer.effectAllowed = 'move'; }}
         onClick={() => s.openFile(node.path)}
         onContextMenu={e => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, node, action: onEntryAction }); }}>
+        <span className="tree-caret-spacer" />
         <FileIcon style={{ color: fileIconClass(node.name) }} />
         <span className="tree-name">{node.name}</span>
       </div>
@@ -186,6 +219,7 @@ function TreeContextMenu({ x, y, node, action, onClose }) {
     ...(node.type === 'folder' ? [
       ['newfile', <><FilePlusIcon width={13} height={13} /> {t('newFile')}</>],
       ['newfolder', <><FolderPlusIcon width={13} height={13} /> {t('newFolder')}</>],
+      ['upload', <><UploadIcon width={13} height={13} /> {t('upload')}</>],
     ] : [
       ...(isTex ? [['setmain', <><StarIcon width={13} height={13} /> {t('mainFile')}</>]] : []),
       ['rename', <><EditIcon width={13} height={13} /> {t('rename')}</>],
@@ -282,7 +316,7 @@ function BibPanel() {
         <div key={e.key + e.file} className="bib-entry" title={t('rootlessTitle') + `\\cite{${e.key}}`}
           onClick={() => {
             navigator.clipboard?.writeText(`\\cite{${e.key}}`);
-            toast(`\\cite{${e.key}} ${lang === 'zh' ? '已复制到剪贴板' : 'copied'}`, 'success', 1600);
+            toast(`\\cite{${e.key}} ${lang === 'zh-TW' ? '已複製到剪貼簿' : lang === 'zh-CN' ? '已复制到剪贴板' : 'copied'}`, 'success', 1600);
           }}>
           <div className="key">{e.key}</div>
           <div className="title">{e.title || `@${e.type}`}</div>

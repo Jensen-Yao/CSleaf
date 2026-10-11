@@ -29,7 +29,7 @@ export const useStore = create((set, get) => ({
   theme: LS.get('theme', 'dark'),
   t(key) { return makeT(get().lang)(key); },
   setLang: (lang) => { LS.set('lang', lang); set({ lang }); },
-  toggleLang: () => get().setLang(get().lang === 'zh' ? 'en' : 'zh'),
+  toggleLang: () => get().setLang(get().lang === 'zh-CN' ? 'zh-TW' : get().lang === 'zh-TW' ? 'en' : 'zh-CN'),
   setTheme: (theme) => { LS.set('theme', theme); document.documentElement.dataset.theme = theme; set({ theme }); },
   toggleTheme: () => get().setTheme(get().theme === 'dark' ? 'light' : 'dark'),
 
@@ -46,13 +46,24 @@ export const useStore = create((set, get) => ({
   sidebarOpen: LS.get('sidebarOpen', true),
   previewOpen: LS.get('previewOpen', true),
   logOpen: LS.get('logOpen', false),
+  pdfThumbsOpen: LS.get('pdfThumbsOpen', true),
   layout: LS.get('layout', { sidebarWidth: 250, previewWidth: 520, logHeight: 200 }),
   setLayout: (patch) => {
     const layout = { ...get().layout, ...patch };
     LS.set('layout', layout);
     set({ layout, sidebarWidth: layout.sidebarWidth, previewWidth: layout.previewWidth, logHeight: layout.logHeight });
   },
-  togglePanel: (name) => set((s) => ({ [`${name}Open`]: !s[`${name}Open`] })),
+  togglePanel: (name) => set((s) => {
+    const key = `${name}Open`;
+    const open = !s[key];
+    LS.set(key, open);
+    return { [key]: open };
+  }),
+  togglePdfThumbs: () => set((s) => {
+    const pdfThumbsOpen = !s.pdfThumbsOpen;
+    LS.set('pdfThumbsOpen', pdfThumbsOpen);
+    return { pdfThumbsOpen };
+  }),
 
   // ---------- toasts ----------
   toasts: [],
@@ -136,6 +147,8 @@ export const useStore = create((set, get) => ({
   goHome: () => {
     get().saveAll();
     clearTimeout(compileTimer);
+    for (const timer of saveTimers.values()) clearTimeout(timer);
+    saveTimers.clear();
     set({ view: 'home', project: null, tree: null, tabs: [], activePath: null, compileState: { running: false, phase: '', message: '', result: null } });
     get().loadProjects();
   },
@@ -188,7 +201,7 @@ export const useStore = create((set, get) => ({
       if (tab.dirty && !force) {
         s.openDialog({
           kind: 'confirm', title: s.t('closeUnsaved'), danger: true,
-          message: `${path} ${s.lang === 'zh' ? '有未保存的修改，关闭后将丢失。' : 'has unsaved changes that will be lost.'}`,
+          message: `${path} ${s.lang === 'zh-TW' ? '有未儲存的修改，關閉後將丟失。' : s.lang === 'zh-CN' ? '有未保存的修改，关闭后将丢失。' : 'has unsaved changes that will be lost.'}`,
           onOk: () => useStore.getState().closeTab(path, true),
         });
         return {};
@@ -210,7 +223,10 @@ export const useStore = create((set, get) => ({
     });
     // debounced autosave
     clearTimeout(saveTimers.get(path));
-    saveTimers.set(path, setTimeout(() => get().saveFile(path), 900));
+    saveTimers.set(path, setTimeout(() => {
+      saveTimers.delete(path);
+      get().saveFile(path);
+    }, 900));
   },
 
   saveFile: async (path) => {
@@ -227,7 +243,7 @@ export const useStore = create((set, get) => ({
         compileTimer = setTimeout(() => get().compile(true), 1600);
       }
     } catch (e) {
-      get().toast(`Save failed: ${e.message}`, 'error');
+      get().toast(`${get().lang === 'zh-TW' ? '儲存失敗' : get().lang === 'zh-CN' ? '保存失败' : 'Save failed'}: ${e.message}`, 'error');
     }
   },
   saveAll: async () => {
@@ -240,17 +256,30 @@ export const useStore = create((set, get) => ({
     await api.createEntry(get().project.id, path, type);
     await get().refreshTree();
     if (type === 'file') { await get().openFile(path); }
-    get().toast(`${type === 'file' ? 'File' : 'Folder'} created: ${path}`, 'success');
+    get().toast(`${get().lang === 'zh-TW' ? (type === 'file' ? '已建立檔案' : '已建立資料夾') : get().lang === 'zh-CN' ? (type === 'file' ? '已创建文件' : '已创建文件夹') : `${type === 'file' ? 'File' : 'Folder'} created`}: ${path}`, 'success');
   },
   renameEntry: async (path, newName) => {
-    const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
-    const newPath = parent + newName;
-    await api.renameEntry(get().project.id, path, newName);
-    set((s) => ({
-      tabs: s.tabs.map(t => t.path === path ? { ...t, path: newPath, name: newName } : t),
-      activePath: s.activePath === path ? newPath : s.activePath,
-    }));
+    await get().saveAll();
+    const { path: newPath } = await api.renameEntry(get().project.id, path, newName);
+    get().applyMovedPath(path, newPath);
     await get().refreshTree();
+  },
+  moveEntry: async (path, targetDir) => {
+    await get().saveAll();
+    const { path: newPath } = await api.moveEntry(get().project.id, path, targetDir);
+    get().applyMovedPath(path, newPath);
+    await get().refreshTree();
+  },
+  applyMovedPath: (path, newPath) => {
+    set((s) => ({
+      tabs: s.tabs.map(t => t.path === path || t.path.startsWith(`${path}/`)
+        ? { ...t, path: newPath + t.path.slice(path.length), name: t.path === path ? newPath.split('/').pop() : t.name }
+        : t),
+      activePath: s.activePath === path || s.activePath?.startsWith(`${path}/`) ? newPath + s.activePath.slice(path.length) : s.activePath,
+      project: s.project?.mainFile === path || s.project?.mainFile?.startsWith(`${path}/`)
+        ? { ...s.project, mainFile: newPath + s.project.mainFile.slice(path.length) }
+        : s.project,
+    }));
   },
   deleteEntry: async (path) => {
     await api.deleteEntry(get().project.id, path);
@@ -264,11 +293,11 @@ export const useStore = create((set, get) => ({
   uploadFiles: async (targetDir, files) => {
     await api.uploadFiles(get().project.id, targetDir, files);
     await get().refreshTree();
-    get().toast(`Uploaded ${files.length} file(s)`, 'success');
+    get().toast(get().lang === 'zh-TW' ? `已上傳 ${files.length} 個檔案` : get().lang === 'zh-CN' ? `已上传 ${files.length} 个文件` : `Uploaded ${files.length} file(s)`, 'success');
   },
   cleanProject: async () => {
     const r = await api.cleanProject(get().project.id);
-    get().toast(`Removed ${r.removed} aux file(s)`, 'success');
+    get().toast(get().lang === 'zh-TW' ? `已移除 ${r.removed} 個輔助檔案` : get().lang === 'zh-CN' ? `已移除 ${r.removed} 个辅助文件` : `Removed ${r.removed} aux file(s)`, 'success');
   },
 
   // outline / cursor / counts (called by editor)

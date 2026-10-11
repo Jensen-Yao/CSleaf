@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useStore } from '../lib/store';
 import {
-  PlayIcon, StopIcon, SettingsIcon, SunIcon, MoonIcon, LangIcon, HomeIcon,
+  PlayIcon, StopIcon, SettingsIcon, SunIcon, MoonIcon, HomeIcon,
   ChevronIcon, RefreshIcon, BroomIcon, CommandIcon, KeyboardIcon, TerminalIcon,
+  SidebarIcon,
 } from './Icons.jsx';
+import LanguageSelect from './LanguageSelect.jsx';
 
 export default function TopBar() {
   const t = useStore(s => s.t);
@@ -11,7 +13,6 @@ export default function TopBar() {
   const project = useStore(s => s.project);
   const theme = useStore(s => s.theme);
   const setTheme = useStore(s => s.setTheme);
-  const toggleLang = useStore(s => s.toggleLang);
   const goHome = useStore(s => s.goHome);
   const openModal = useStore(s => s.openModal);
   const compile = useStore(s => s.compile);
@@ -21,6 +22,8 @@ export default function TopBar() {
   const setMainFile = useStore(s => s.setMainFile);
   const cleanProject = useStore(s => s.cleanProject);
   const refreshTree = useStore(s => s.refreshTree);
+  const sidebarOpen = useStore(s => s.sidebarOpen);
+  const togglePanel = useStore(s => s.togglePanel);
   const tree = useStore(s => s.tree);
   const texFiles = useMemo(() => collectTexFiles(tree), [tree]);
 
@@ -44,6 +47,8 @@ export default function TopBar() {
         <span className="name">CS<b>leaf</b></span>
       </div>
       <div className="divider" />
+      <button className={`icon-btn ${sidebarOpen ? 'active' : ''}`} title={`${t('cmdToggleSidebar')} (Ctrl+B)`}
+        onClick={() => togglePanel('sidebar')}><SidebarIcon /></button>
       <div className="project-title">
         <span>{project.name}</span>
         <span className="path">/ {project.mainFile}</span>
@@ -78,10 +83,10 @@ export default function TopBar() {
           <div className="dropdown-menu" style={{ width: 270 }}>
             <div className="dropdown-label">{t('compiler')}</div>
             {[
-              ['latexmk', lang === 'zh' ? '推荐 · 自动多轮编译 + 参考文献' : 'Recommended · auto reruns + BibTeX'],
-              ['pdflatex', lang === 'zh' ? '经典引擎 · 纯英文文档' : 'Classic engine · English-only docs'],
-              ['xelatex', lang === 'zh' ? '中文论文选这个（系统字体）' : 'For Chinese documents (system fonts)'],
-              ['lualatex', lang === 'zh' ? '新一代引擎 · 稍慢' : 'Modern engine · slightly slower'],
+              ['latexmk', lang === 'zh-TW' ? '推薦 · 自動多輪編譯 + 參考文獻' : lang === 'zh-CN' ? '推荐 · 自动多轮编译 + 参考文献' : 'Recommended · auto reruns + BibTeX'],
+              ['pdflatex', lang === 'zh-TW' ? '經典引擎 · 純英文檔案' : lang === 'zh-CN' ? '经典引擎 · 纯英文文档' : 'Classic engine · English-only docs'],
+              ['xelatex', lang === 'zh-TW' ? '中文論文選這個（系統字體）' : lang === 'zh-CN' ? '中文论文选这个（系统字体）' : 'For Chinese documents (system fonts)'],
+              ['lualatex', lang === 'zh-TW' ? '新一代引擎 · 稍慢' : lang === 'zh-CN' ? '新一代引擎 · 稍慢' : 'Modern engine · slightly slower'],
             ].map(([c, hint]) => (
               <button key={c} className={`dropdown-item ${c === project.compiler ? 'selected' : ''}`}
                 onClick={() => { setCompiler(c); setMenu(null); }}>
@@ -117,7 +122,7 @@ export default function TopBar() {
       <button className="icon-btn" title={t('files')} onClick={refreshTree}><RefreshIcon /></button>
 
       <div style={{ width: 1 }} />
-      <button className="icon-btn" title={t('language')} onClick={toggleLang}><LangIcon /></button>
+      <LanguageSelect />
       <button className="icon-btn" title={t('theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
         {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
       </button>

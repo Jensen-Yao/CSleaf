@@ -76,6 +76,10 @@ function MonacoForTab({ tab }) {
   contentRef.current = tab.content;
 
   useEffect(() => { if (!registered) { registerLatex(monaco); registered = true; } }, []);
+  useEffect(() => () => {
+    if (window.__csleaf_editor === editorRef.current) window.__csleaf_editor = null;
+    useStore.setState({ findBarApi: null });
+  }, []);
 
   // listen for outline → reveal-line events
   useEffect(() => {
@@ -135,6 +139,11 @@ function MonacoForTab({ tab }) {
 
         editor.onDidChangeCursorPosition((e) => {
           useStore.getState().setCursor({ line: e.position.lineNumber, col: e.position.column });
+        });
+        editor.onMouseDown((e) => {
+          if (e.event.detail !== 2 || !e.target.position) return;
+          editor.setPosition(e.target.position);
+          window.dispatchEvent(new CustomEvent('csleaf:forward-sync'));
         });
         editor.onDidChangeModelContent(() => {
           const value = editor.getValue();
