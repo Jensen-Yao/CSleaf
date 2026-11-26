@@ -4,7 +4,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { getSettings } = require('../config');
-const { parseLog } = require('../utils/logParser');
+const { parseLog, parseBlg } = require('../utils/logParser');
+const { inferEngine } = require('../utils/engine');
 
 const IS_WIN = os.platform() === 'win32';
 const ENGINES = ['pdflatex', 'xelatex', 'lualatex', 'latexmk', 'bibtex', 'biber', 'synctex'];
@@ -134,18 +135,38 @@ function killTree(proc) {
   }
 }
 
+/** Concatenated preamble-relevant sources of a project (for engine inference). */
+function projectSources(dir, depth = 0, out = '') {
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of entries) {
+    if (e.name.startsWith('.')) continue;
+    const abs = path.join(dir, e.name);
+    if (e.isDirectory()) { if (depth < 2) out = projectSources(abs, depth + 1, out); continue; }
+    if (!/\.(tex|sty|cls|ltx)$/i.test(e.name)) continue;
+    try {
+      const st = fs.statSync(abs);
+      if (st.size < 512 * 1024) out += fs.readFileSync(abs, 'utf8') + '\n';
+    } catch { /* unreadable */ }
+    if (out.length > 1.5e6) return out;
+  }
+  return out;
+}
+
 /**
  * Run one TeX pass. Returns a promise with {code, stdout tail}.
+ * onSpawn receives the child process so a cancel can kill the whole tree.
  */
-function runPass(bin, args, cwd, timeoutMs) {
+function runPass(bin, args, cwd, timeoutMs, onSpawn) {
   return new Promise((resolve) => {
     const child = spawn(bin, args, { cwd, env: spawnEnv(), windowsHide: true });
+    if (onSpawn) onSpawn(child);
     let out = '';
     const timer = setTimeout(() => { killTree(child); }, timeoutMs);
     child.stdout.on('data', d => { out += d.toString(); if (out.length > 400000) out = out.slice(-200000); });
     child.stderr.on('data', d => { out += d.toString(); if (out.length > 400000) out = out.slice(-200000); });
-    child.on('error', (err) => { clearTimeout(timer); resolve({ code: -1, out: String(err) }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, out }); });
+    child.on('error', (err) => { clearTimeout(timer); if (onSpawn) onSpawn(null); resolve({ code: -1, out: String(err) }); });
+    child.on('close', (code) => { clearTimeout(timer); if (onSpawn) onSpawn(null); resolve({ code: code ?? -1, out }); });
   });
 }
 
@@ -170,7 +191,8 @@ function cancelCompile(projectId) {
 }
 
 async function compileProject(project, options, onPhase) {
-  const { rootFile, compiler } = options;
+  const { rootFile } = options;
+  const compiler = options.compiler || 'latexmk';
   const dir = project.dir;
   const settings = getSettings();
   const det = detectTeX();
@@ -187,71 +209,103 @@ async function compileProject(project, options, onPhase) {
   const baseName = path.basename(rootFile, path.extname(rootFile));
   const logFile = path.join(dir, `${baseName}.log`);
   const pdfFile = path.join(dir, `${baseName}.pdf`);
-  const timeoutMs = settings.timeoutMs || 120000;
+  // guard against a corrupted setting (older builds multiplied it on every save)
+  const timeoutMs = Math.min(Math.max(Number(settings.timeoutMs) || 120000, 10000), 600000);
+  const shellEscape = !!(project.options && project.options.shellEscape);
 
   const emit = (phase, message) => { if (!job.cancelled && onPhase) onPhase(phase, message); };
 
   try {
     emit('starting', compiler);
+    let engine = compiler;
     let passes = [];
     if (compiler === 'latexmk' && det.hasLatexmk) {
-      passes = [['latexmk', ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', '-pdf', rootFile]]];
+      // let latexmk pick the engine the document actually needs (Chinese → xelatex)
+      let rootSrc = '';
+      try { rootSrc = fs.readFileSync(path.join(dir, rootFile), 'utf8'); } catch { /* ignore */ }
+      engine = inferEngine('latexmk', rootSrc, projectSources(dir));
+      const flag = engine === 'xelatex' ? '-xelatex' : engine === 'lualatex' ? '-lualatex' : '-pdf';
+      passes = [['latexmk', ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', flag, ...(shellEscape ? ['-shell-escape'] : []), rootFile]]];
     } else {
       // manual multi-pass for pdflatex / xelatex (or latexmk missing)
-      const engine = (compiler === 'xelatex' && det.engines.xelatex) ? 'xelatex'
-        : (compiler === 'lualatex' && det.engines.lualatex) ? 'lualatex' : 'pdflatex';
-      const args = ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', rootFile];
-      passes = [[engine, args], [engine, args]];
-      if (compiler === 'xelatex' && !det.engines.xelatex) {
-        return { ok: false, reason: 'no-engine', message: 'xelatex not found in the detected TeX distribution.' };
+      const want = ['xelatex', 'lualatex'].includes(compiler) ? compiler : 'pdflatex';
+      if (want !== 'pdflatex' && !det.engines[want]) {
+        return { ok: false, reason: 'no-engine', message: `${want} not found in the detected TeX distribution.` };
       }
+      engine = want;
+      const args = ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', ...(shellEscape ? ['-shell-escape'] : []), rootFile];
+      passes = [[engine, args], [engine, args]];
     }
 
     let lastOut = '';
     let passIdx = 0;
+    const track = (c) => { job.proc = c; };
     for (const [bin0, args] of passes) {
       if (job.cancelled) return { ok: false, reason: 'cancelled' };
       const bin = det.engines[bin0] || which(bin0) || bin0;
       emit('compiling', `pass ${passIdx + 1}/${passes.length} · ${path.basename(bin)}`);
-      const { code, out } = await runPass(bin, args, dir, timeoutMs);
+      const { code, out } = await runPass(bin, args, dir, timeoutMs, track);
       lastOut = out || lastOut;
       passIdx++;
       if (code !== 0) break;
     }
 
-    // bibtex support when not using latexmk: detect \bibliography{...} + .aux
-    if (compiler !== 'latexmk' || !det.hasLatexmk) {
-      const log = readLogSafe(logFile);
-      const mainTex = fs.readFileSync(path.join(dir, rootFile), 'utf8').catch?.(() => '') ?? '';
+    // bibtex support when not using latexmk
+    if (!job.cancelled && compiler !== 'latexmk') {
       let src = '';
-      try { src = fs.readFileSync(path.join(dir, rootFile), 'utf8'); } catch {}
+      try { src = fs.readFileSync(path.join(dir, rootFile), 'utf8'); } catch { /* ignore */ }
       const needsBib = src.includes('\\bibliography{') || src.includes('\\addbibresource');
       if (needsBib && det.engines.bibtex && fs.existsSync(path.join(dir, `${baseName}.aux`))) {
         emit('compiling', 'bibtex');
-        await runPass(det.engines.bibtex, [baseName], dir, timeoutMs);
-        const engine = (compiler === 'xelatex' ? 'xelatex' : 'pdflatex');
-        const args = ['-interaction=nonstopmode', '-file-line-error', rootFile];
-        if (!job.cancelled) await runPass(det.engines[engine] || engine, args, dir, timeoutMs);
-        if (!job.cancelled) await runPass(det.engines[engine] || engine, args, dir, timeoutMs);
+        await runPass(det.engines.bibtex, [baseName], dir, timeoutMs, track);
+        const bin = det.engines[engine] || engine;
+        const args = ['-interaction=nonstopmode', '-file-line-error', ...(shellEscape ? ['-shell-escape'] : []), rootFile];
+        if (!job.cancelled) await runPass(bin, args, dir, timeoutMs, track);
+        if (!job.cancelled) await runPass(bin, args, dir, timeoutMs, track);
       }
     }
 
     if (job.cancelled) return { ok: false, reason: 'cancelled' };
 
-    const logText = readLogSafe(logFile);
-    const parsed = parseLog(logText);
+    // resolve errors against the real sources so markers can point at the token
+    const srcCache = new Map();
+    const parsed = parseLog(readLogSafe(logFile), {
+      projectDir: dir,
+      readSource: (f) => {
+        if (!srcCache.has(f)) {
+          let v = null;
+          try {
+            const abs = path.resolve(dir, f);
+            if ((abs === dir || abs.startsWith(dir + path.sep)) && fs.statSync(abs).isFile()) v = fs.readFileSync(abs, 'utf8');
+          } catch { v = null; }
+          srcCache.set(f, v);
+        }
+        return srcCache.get(f);
+      },
+    });
+    // BibTeX reports in a separate .blg file
+    try {
+      const blg = parseBlg(fs.readFileSync(path.join(dir, `${baseName}.blg`), 'utf8'), { projectDir: dir });
+      for (const e of blg.errors) {
+        const k = `e|${e.file}|${e.line}|${e.message}`;
+        if (!parsed.errors.some((x) => `e|${x.file}|${x.line}|${x.message}` === k)) parsed.errors.push(e);
+      }
+      parsed.warnings.push(...blg.warnings);
+    } catch { /* no bibliography run */ }
+    parsed.warnings = parsed.warnings.filter((w, i, arr) =>
+      !(w.kind === 'undefined-summary' && arr.some((x) => x.kind === 'undefined-ref' || x.kind === 'undefined-citation')));
+
     const pdfExists = fs.existsSync(pdfFile);
     const elapsed = Date.now() - startedAt;
-
     const ok = pdfExists && parsed.errors.length === 0;
-    const status = !pdfExists ? 'failed'
-      : parsed.errors.length === 0 ? 'success' : 'success-with-errors';
+    const status = !pdfExists ? 'failed' : parsed.errors.length === 0 ? 'success' : 'success-with-errors';
 
     runningJobs.delete(project.id);
     return {
       ok,
       status,
       elapsed,
+      engine,
       pdf: pdfExists ? path.basename(pdfFile) : null,
       log: parsed,
       output: (lastOut || '').split('\n').slice(-150).join('\n'),

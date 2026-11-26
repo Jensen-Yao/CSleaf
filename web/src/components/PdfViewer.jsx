@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import {
   ZoomInIcon, ZoomOutIcon, ArrowLeftIcon, ArrowRightIcon, DownloadIcon,
-  CrosshairIcon, AlertIcon, ListIcon, SearchIcon, ChevronsIcon, CloseIcon,
+  CrosshairIcon, AlertIcon, ListIcon, SearchIcon, ChevronsIcon, CloseIcon, MoonIcon, ExternalIcon,
 } from './Icons.jsx';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -21,6 +21,9 @@ export default function PdfViewer() {
   const pdfFile = useStore(s => s.pdfFile);
   const pdfVersion = useStore(s => s.pdfVersion);
   const compileState = useStore(s => s.compileState);
+  const prefs = useStore(s => s.prefs);
+  const isGuest = useStore(s => s.isGuest);
+  const tr = useStore(s => s.tr);
 
   const [pdfDoc, setPdfDoc] = useState(null);
   const [numPages, setNumPages] = useState(0);
@@ -245,10 +248,22 @@ export default function PdfViewer() {
         <button className="icon-btn" style={{ width: 26, height: 26 }} title={t('fitPage')} onClick={fitPage}>
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>
         </button>
-        <button className="icon-btn" style={{ width: 26, height: 26 }} title={t('syncCursor')}
-          onClick={() => window.dispatchEvent(new CustomEvent('csleaf:forward-sync'))}>
+        <button className={`icon-btn ${prefs.autoSync ? 'active' : ''}`} style={{ width: 26, height: 26 }}
+          title={`${t('syncCursor')} (Alt+S) · ${tr('编译后自动定位到光标', 'jump to cursor after compile')}: ${prefs.autoSync ? tr('开', 'on') : tr('关', 'off')}`}
+          onClick={() => window.dispatchEvent(new CustomEvent('csleaf:forward-sync'))}
+          onContextMenu={(e) => { e.preventDefault(); useStore.getState().setPref('autoSync', !prefs.autoSync); }}>
           <CrosshairIcon width={13} height={13} />
         </button>
+        <button className={`icon-btn ${prefs.pdfDark ? 'active' : ''}`} style={{ width: 26, height: 26 }} title={tr('PDF 夜间模式（反色）', 'Night mode for the PDF')}
+          onClick={() => useStore.getState().setPref('pdfDark', !prefs.pdfDark)}>
+          <MoonIcon width={13} height={13} />
+        </button>
+        {!isGuest && (
+          <button className="icon-btn" style={{ width: 26, height: 26 }} title={tr('用系统 PDF 阅读器打开', 'Open in the system PDF viewer')}
+            onClick={() => { api.openPdf(project.id, pdfFile).catch((e) => useStore.getState().toast(e.message, 'error')); }}>
+            <ExternalIcon width={13} height={13} />
+          </button>
+        )}
         <button className="icon-btn" style={{ width: 26, height: 26 }} title={t('download')}
           onClick={() => { if (url) { const a = document.createElement('a'); a.href = url; a.download = pdfFile; a.click(); } }}>
           <DownloadIcon width={13} height={13} />
@@ -283,7 +298,7 @@ export default function PdfViewer() {
             ))}
           </div>
         )}
-        <div className="pdf-scroll" ref={scrollRef} onScroll={onScroll}>
+        <div className={`pdf-scroll ${prefs.pdfDark ? 'dark' : ''}`} ref={scrollRef} onScroll={onScroll}>
           {!url ? (
             <EmptyState t={t} running={running} result={compileState.result} />
           ) : running ? (

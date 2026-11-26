@@ -6,6 +6,12 @@ import './styles/global.css';
 
 document.documentElement.dataset.theme = useStore.getState().theme;
 
+// Monaco reports cancelled background work (closing a diff, moving the cursor) as unhandled
+// "Canceled" rejections; they are harmless noise, so keep them out of the console.
+window.addEventListener('unhandledrejection', (e) => {
+  if (e.reason && e.reason.name === 'Canceled') e.preventDefault();
+});
+
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

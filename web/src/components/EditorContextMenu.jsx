@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
-import { CloseIcon, ChevronIcon } from './Icons.jsx';
+import { lintText } from '../lib/diagnostics.js';
+import { pathOfModel } from '../lib/markers.js';
+import { CloseIcon, ChevronIcon, SparklesIcon } from './Icons.jsx';
 
 /**
  * Fully localized (zh/en) replacements for Monaco's built-in English UI:
@@ -8,11 +10,19 @@ import { CloseIcon, ChevronIcon } from './Icons.jsx';
  *  - FindReplaceBar: custom find & replace overlay
  */
 
+const inside = (sel, p) => {
+  const s = sel.getStartPosition(); const e = sel.getEndPosition();
+  return (p.lineNumber > s.lineNumber || (p.lineNumber === s.lineNumber && p.column >= s.column))
+    && (p.lineNumber < e.lineNumber || (p.lineNumber === e.lineNumber && p.column <= e.column));
+};
+
 export function openContextMenu(setMenu, editor) {
   return (e) => {
     e.preventDefault();
     const pos = editor.getTargetAtClientPoint(e.clientX, e.clientY);
-    if (pos?.position) editor.setPosition(pos.position);
+    const sel = editor.getSelection();
+    // like Monaco's own menu: a right-click inside the selection keeps it, so actions can use it
+    if (pos?.position && !(sel && !sel.isEmpty() && inside(sel, pos.position))) editor.setPosition(pos.position);
     setMenu({ x: e.clientX, y: e.clientY });
   };
 }
@@ -56,13 +66,14 @@ export function EditorContextMenu({ menu, onClose, editor }) {
     'sep',
     { label: t('find'), hint: 'Ctrl+F', run: () => useStore.getState().findBarApi?.open('find') },
     { label: t('replace'), hint: 'Ctrl+H', run: () => useStore.getState().findBarApi?.open('replace') },
+    ...aiItems(selText, sel, model, lang),
     'sep',
     { label: t('compile'), hint: 'Ctrl+Enter', run: () => useStore.getState().compile() },
     { label: t('commandPalette'), hint: 'Ctrl+Shift+P', run: () => useStore.getState().openModal('palette') },
   ];
 
-  const x = Math.min(menu.x, window.innerWidth - 230);
-  const y = Math.min(menu.y, window.innerHeight - 340);
+  const x = Math.min(menu.x, window.innerWidth - 240);
+  const y = Math.min(menu.y, window.innerHeight - 56 - items.length * 31);
 
   return (
     <div className="dropdown-menu ctx-menu" ref={ref} style={{ left: x, top: y, position: 'fixed' }}
@@ -197,3 +208,32 @@ export function FindReplaceBar({ state, setState, editor }) {
     </div>
   );
 }
+
+/** AI entries for the context menu: act on the selection or on a problem under the cursor. */
+function aiItems(selText, sel, model, lang) {
+  const tr = (zh, en) => (lang === 'zh' ? zh : en);
+  const st = useStore.getState();
+  if (st.isGuest) return [];
+  const out = [];
+  if (selText.trim()) {
+    const selMode = (mode, zh, en) => ({
+      label: tr(zh, en), icon: true,
+      run: () => st.aiOnSelection(mode, pathOfModel(model), sel, selText, tr(zh, en)),
+    });
+    out.push(selMode('polish', 'AI 润色选区', 'AI: polish selection'));
+    out.push(selMode('translate', 'AI 翻译选区', 'AI: translate selection'));
+    out.push(selMode('explain-code', 'AI 解释这段代码', 'AI: explain this code'));
+  }
+  const path = pathOfModel(model);
+  const ln = sel.startLineNumber;
+  const lm = (st.diagnostics.lint[path] || []).find((m) => m.severity !== 'hint' && ln >= m.line && ln <= (m.endLine || m.line));
+  const ce = st.compileState.result?.log?.errors?.find((e) => e.file === path && e.line === ln);
+  if (lm) {
+    const { text, hint } = lintText(lm, tr);
+    out.push({ label: tr('✨ AI 解读此问题', '✨ AI: explain this problem'), run: () => st.aiExplain({ mode: 'explain-lint', path, line: lm.line, message: text, hint }) });
+  } else if (ce) {
+    out.push({ label: tr('✨ AI 解读此错误', '✨ AI: explain this error'), run: () => st.aiExplain({ mode: 'explain-error', path, line: ce.line, message: ce.message }) });
+  }
+  return out.length ? ['sep', ...out] : [];
+}
+void SparklesIcon;

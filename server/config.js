@@ -14,15 +14,18 @@ const BUILD_ARTIFACTS = new Set([
   '.aux', '.log', '.out', '.synctex.gz', '.fls', '.fdb_latexmk', '.bbl', '.blg',
   '.toc', '.lof', '.lot', '.nav', '.snm', '.vrb', '.bcf', '.run.xml', '.xdv',
   '.idx', '.ilg', '.ind', '.glo', '.gls', '.acn', '.acr', '.alg', '.spl', '.tif',
+  '.loc', '.syncidx',
 ]);
 
 const DEFAULT_SETTINGS = {
   texPath: '',            // optional manual path to a directory containing the engines
-  compiler: 'latexmk',    // latexmk | pdflatex | xelatex
+  compiler: 'latexmk',    // latexmk | pdflatex | xelatex | lualatex
   timeoutMs: 120000,      // compile timeout
   autoCompile: true,      // compile on save
   autoOpenBrowser: true,
+  history: true,          // snapshot before each compile
   port: process.env.PORT || 4513,
+  ai: { enabled: false, provider: '', baseUrl: '', model: '', apiKey: '' },
 };
 
 function ensureDirs() {
@@ -32,9 +35,10 @@ function ensureDirs() {
 function loadSettings() {
   ensureDirs();
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) };
+    const raw = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    return { ...DEFAULT_SETTINGS, ...raw, ai: { ...DEFAULT_SETTINGS.ai, ...(raw.ai || {}) } };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai } };
   }
 }
 
@@ -50,9 +54,15 @@ function saveSettings(patch) {
   return settingsCache;
 }
 
+/** Settings safe to hand to the browser — the AI key never leaves the server. */
+function publicSettings() {
+  const { ai, ...rest } = getSettings();
+  return { ...rest, ai: { enabled: !!ai.enabled, provider: ai.provider, baseUrl: ai.baseUrl, model: ai.model, hasKey: !!ai.apiKey } };
+}
+
 module.exports = {
   ROOT, WORKSPACE_DIR, TEMPLATES_DIR, WEB_DIST, SETTINGS_FILE,
   BUILD_ARTIFACTS, DEFAULT_SETTINGS,
-  ensureDirs, getSettings, saveSettings,
+  ensureDirs, getSettings, saveSettings, publicSettings,
   isWin: os.platform() === 'win32',
 };

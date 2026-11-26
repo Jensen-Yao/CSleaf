@@ -2,50 +2,78 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../lib/store';
 import { api } from '../lib/api';
 import { parseOutline } from '../lib/latex/analyze.js';
+import AiPanel from './AiPanel.jsx';
+import HistoryPanel from './HistoryPanel.jsx';
 import {
   FileIcon, FolderIcon, ChevronIcon, FilePlusIcon, FolderPlusIcon, UploadIcon,
-  ListIcon, BibIcon, TrashIcon, EditIcon, DownloadIcon, CloseIcon,
+  ListIcon, BibIcon, TrashIcon, EditIcon, DownloadIcon, CloseIcon, HistoryIcon, SparklesIcon, LinkIcon,
 } from './Icons.jsx';
 
 export default function SideBar() {
-  const [tab, setTab] = useState('files');
+  const tab = useStore(s => s.sidebarTab);
+  const setTab = useStore(s => s.setSidebarTab);
   const t = useStore(s => s.t);
+  const tr = useStore(s => s.tr);
+  const isGuest = useStore(s => s.isGuest);
+  const maximized = useStore(s => s.layout.maximize === 'sidebar');
   const tabs = [
     { id: 'files', label: t('files'), Icon: FileIcon },
     { id: 'outline', label: t('outline'), Icon: ListIcon },
     { id: 'bib', label: t('citations'), Icon: BibIcon },
+    { id: 'history', label: tr('历史', 'History'), Icon: HistoryIcon },
+    ...(!isGuest ? [{ id: 'ai', label: 'AI', Icon: SparklesIcon }] : []),
   ];
   return (
     <>
       <div className="sidebar-tabs">
         {tabs.map(({ id, label, Icon }) => (
-          <button key={id} className={`sidebar-tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
-            <Icon width={13} height={13} /> {label}
+          <button key={id} className={`sidebar-tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)} title={label}>
+            <Icon width={14} height={14} /> {tab === id && <span className="sidebar-tab-label">{label}</span>}
           </button>
         ))}
+        <button className="icon-btn sidebar-max" title={maximized ? tr('还原', 'Restore') : tr('最大化侧栏', 'Maximize sidebar')}
+          onClick={() => useStore.getState().toggleMaximize('sidebar')}>
+          {maximized ? <CloseIcon width={12} height={12} /> : <span style={{ fontSize: 11 }}>⤢</span>}
+        </button>
       </div>
       <div className="sidebar-content">
         {tab === 'files' && <FileTreePanel />}
         {tab === 'outline' && <OutlinePanel />}
         {tab === 'bib' && <BibPanel />}
+        {tab === 'history' && <HistoryPanel />}
+        {tab === 'ai' && <AiPanel />}
       </div>
     </>
   );
 }
 
 /* ================= file tree ================= */
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+const folderDrop = (dir, setOver) => ({
+  onDragOver: (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); },
+  onDragLeave: () => setOver(false),
+  onDrop: async (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); e.stopPropagation(); setOver(false);
+    const files = [...(e.dataTransfer.files || [])];
+    if (files.length) { try { await useStore.getState().uploadFiles(dir, files); } catch (err) { useStore.getState().toast(err.message, 'error'); } }
+  },
+});
+
 function FileTreePanel() {
   const tree = useStore(s => s.tree);
-  const refreshTree = useStore(s => s.refreshTree);
   const uploadFiles = useStore(s => s.uploadFiles);
   const t = useStore(s => s.t);
+  const tr = useStore(s => s.tr);
   const fileInputRef = React.useRef(null);
   const [uploadDir, setUploadDir] = useState('');
+  const [over, setOver] = useState(false);
 
   if (!tree) return <div className="log-empty">{t('loading')}</div>;
 
   return (
-    <div onContextMenu={e => { if (e.target === e.currentTarget) { e.preventDefault(); } }}>
+    <div className={over ? 'tree-drop' : ''} {...folderDrop('', setOver)}
+      onContextMenu={e => { if (e.target === e.currentTarget) { e.preventDefault(); } }}>
       <div style={{ display: 'flex', gap: 2, marginBottom: 6, justifyContent: 'flex-end' }}>
         <button className="icon-btn" style={{ width: 25, height: 25 }} title={t('newFile')}
           onClick={() => NewEntryPrompt('file', '')}>
@@ -62,7 +90,9 @@ function FileTreePanel() {
         <input hidden multiple type="file" ref={fileInputRef}
           onChange={e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) uploadFiles(uploadDir, files); }} />
       </div>
+      {over && <div className="tree-drop-hint">{tr('松开以上传到项目', 'Drop to upload')}</div>}
       <TreeNode node={tree} depth={0} />
+      <div className="panel-hint" style={{ marginTop: 10 }}>{tr('提示：把文件拖到编辑器里可快速插入图片引用 / \\input', 'Tip: drag a file into the editor to insert an image or \\input')}</div>
     </div>
   );
 }
@@ -131,9 +161,12 @@ function TreeNode({ node, depth }) {
     }
   }
 
+  const [over, setOver] = useState(false);
+  const dirPath = isRoot ? '' : node.path;
+
   if (isDir) {
     return (
-      <div>
+      <div className={over ? 'tree-drop' : ''} {...folderDrop(dirPath, setOver)}>
         <div className={`tree-item ${isRoot ? 'is-main' : ''}`}
           style={{ paddingLeft: 8 + depth * 13 }}
           onClick={() => setOpen(o => !o)}
@@ -155,6 +188,8 @@ function TreeNode({ node, depth }) {
   return (
     <div>
       <div className={`tree-item ${active ? 'active' : ''} ${isMain ? 'is-main' : ''}`}
+        draggable
+        onDragStart={(e) => { e.dataTransfer.setData('application/x-csleaf-file', node.path); e.dataTransfer.effectAllowed = 'copy'; }}
         style={{ paddingLeft: 8 + depth * 13 }}
         onClick={() => s.openFile(node.path)}
         onContextMenu={e => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, node, action: onEntryAction }); }}>
@@ -245,6 +280,7 @@ function BibPanel() {
   const toast = useStore(s => s.toast);
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('');
+  const [bump, setBump] = useState(0);
 
   const bibFiles = [];
   (function walk(node) {
@@ -267,15 +303,16 @@ function BibPanel() {
       if (!cancel) setEntries(all);
     })();
     return () => { cancel = true; };
-  }, [tree, project?.id]);
+  }, [tree, project?.id, bump]);
 
-  if (!bibFiles.length) return <div className="log-empty">{t('noBib')}</div>;
+  if (!bibFiles.length) return <div><div className="log-empty">{t('noBib')}</div><BibFetchBox bibFiles={[]} onDone={() => setBump(b => b + 1)} /></div>;
 
   const q = filter.toLowerCase();
   const shown = q ? entries.filter(e => `${e.key} ${e.title} ${e.author}`.toLowerCase().includes(q)) : entries;
 
   return (
     <div>
+      <BibFetchBox bibFiles={bibFiles} onDone={() => setBump(b => b + 1)} />
       <input placeholder={`${t('citations')}… (${entries.length})`} value={filter}
         onChange={e => setFilter(e.target.value)} style={{ width: '100%', marginBottom: 8 }} />
       {shown.map(e => (
@@ -289,6 +326,41 @@ function BibPanel() {
           <div className="meta">{[e.author?.split(' and ')[0], e.year, e.journal].filter(Boolean).join(' · ')}</div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Paste a DOI / arXiv link → the BibTeX entry is fetched and appended to the bibliography. */
+function BibFetchBox({ bibFiles, onDone }) {
+  const tr = useStore(s => s.tr);
+  const project = useStore(s => s.project);
+  const toast = useStore(s => s.toast);
+  const canWrite = useStore(s => s.collab.isOwner || s.collab.mode !== 'view');
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const go = async () => {
+    if (!value.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api.bibFetch(project.id, value.trim(), bibFiles[0] || '');
+      toast(r.duplicate
+        ? `${tr('参考文献库里已经有', 'Already in the bibliography')}: ${r.key}`
+        : `${r.source} → ${r.key} ✓  (${r.target})`, r.duplicate ? 'info' : 'success', 4200);
+      setValue('');
+      onDone();
+    } catch (e) { toast(e.message, 'error', 4200); }
+    setBusy(false);
+  };
+
+  return (
+    <div className="bib-fetch">
+      <LinkIcon width={13} height={13} style={{ color: 'var(--text2)', flex: 'none' }} />
+      <input value={value} spellCheck={false} disabled={!canWrite || busy}
+        placeholder={tr('粘贴 DOI / arXiv 链接 → 自动添加参考文献', 'Paste a DOI / arXiv link → add reference')}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />
+      <button className="btn small" onClick={go} disabled={!canWrite || busy || !value.trim()}>{busy ? '…' : '+'}</button>
     </div>
   );
 }

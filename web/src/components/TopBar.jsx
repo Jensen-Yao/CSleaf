@@ -1,12 +1,23 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useStore } from '../lib/store';
+import SharePopover from './SharePopover.jsx';
 import {
-  PlayIcon, StopIcon, SettingsIcon, SunIcon, MoonIcon, LangIcon, HomeIcon,
+  PlayIcon, StopIcon, SettingsIcon, SunIcon, MoonIcon, LangIcon,
   ChevronIcon, RefreshIcon, BroomIcon, CommandIcon, KeyboardIcon, TerminalIcon,
+  UsersIcon, LayoutIcon, LinkIcon, SearchIcon,
 } from './Icons.jsx';
+
+const LAYOUTS = [
+  ['three', '三栏（文件 · 编辑 · PDF）', 'Three panes (files · editor · PDF)', 'Alt+1'],
+  ['split', '上下（编辑器 · PDF）', 'Stacked (editor · PDF)', 'Alt+2'],
+  ['left', 'PDF 在左', 'PDF on the left', 'Alt+3'],
+  ['editor', '仅编辑器', 'Editor only', 'Alt+4'],
+  ['pdf', '仅 PDF', 'PDF only', 'Alt+5'],
+];
 
 export default function TopBar() {
   const t = useStore(s => s.t);
+  const tr = useStore(s => s.tr);
   const lang = useStore(s => s.lang);
   const project = useStore(s => s.project);
   const theme = useStore(s => s.theme);
@@ -22,10 +33,14 @@ export default function TopBar() {
   const cleanProject = useStore(s => s.cleanProject);
   const refreshTree = useStore(s => s.refreshTree);
   const tree = useStore(s => s.tree);
-  const texFiles = useMemo(() => collectTexFiles(tree), [tree]);
-
-  const [menu, setMenu] = useState(null); // 'compiler' | 'main' | 'more'
+  const collab = useStore(s => s.collab);
+  const isGuest = useStore(s => s.isGuest);
+  const layout = useStore(s => s.layout);
+  const [menu, setMenu] = useState(null); // 'compiler' | 'main' | 'layout'
+  const [shareOpen, setShareOpen] = useState(false);
   const menuRef = useRef(null);
+
+  const texFiles = useMemo(() => collectTexFiles(tree), [tree]);
 
   useEffect(() => {
     const onClick = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(null); };
@@ -36,20 +51,47 @@ export default function TopBar() {
   if (!project) return <div className="topbar" />;
 
   const running = compileState.running;
+  const engineUsed = compileState.result?.engine;
 
   return (
     <div className="topbar" ref={menuRef}>
-      <div className="brand" onClick={goHome} title={t('backToProjects')}>
-        <img src="/leaf.svg" alt="" />
-        <span className="name">CS<b>leaf</b></span>
-      </div>
-      <div className="divider" />
+      {!isGuest && (
+        <>
+          <div className="brand" onClick={goHome} title={t('backToProjects')}>
+            <img src="/leaf.svg" alt="" />
+            <span className="name">CS<b>leaf</b></span>
+          </div>
+          <div className="divider" />
+        </>
+      )}
       <div className="project-title">
         <span>{project.name}</span>
         <span className="path">/ {project.mainFile}</span>
+        {collab.active && (
+          <span className={`badge ${collab.mode === 'view' ? 'yellow' : 'green'}`} title={collab.mode === 'view' ? tr('协作者只能查看', 'Collaborators can only view') : tr('协作者可以编辑', 'Collaborators can edit')}>
+            <UsersIcon width={11} height={11} /> {isGuest ? (collab.mode === 'view' ? tr('只读协作', 'view-only') : tr('协作编辑', 'collaborating')) : tr('协作中', 'shared')}
+          </span>
+        )}
       </div>
 
       <div style={{ flex: 1 }} />
+
+      {/* online collaborators */}
+      {collab.active && collab.users.length > 0 && (
+        <div className="presence" title={collab.users.map(u => `${u.name} — ${u.file || ''}`).join('\n')}>
+          {[...collab.users].sort((a, b) => Number(b.owner) - Number(a.owner)).slice(0, 5).map(u => (
+            <span key={u.id} className="avatar" style={{ background: u.color }} title={`${u.name}${u.file ? ` · ${u.file}` : ''}`}>{u.name.slice(0, 1)}</span>
+          ))}
+          {collab.users.length > 5 && <span className="avatar more">+{collab.users.length - 5}</span>}
+        </div>
+      )}
+
+      {/* share */}
+      {!isGuest && (
+        <button className={`btn small ${collab.active ? 'primary-ghost' : ''}`} onClick={() => setShareOpen(o => !o)} title={tr('局域网协作', 'LAN collaboration')}>
+          <UsersIcon width={13} height={13} /> {tr('协作', 'Share')}
+        </button>
+      )}
 
       {/* main file selector */}
       <div className="dropdown">
@@ -69,19 +111,20 @@ export default function TopBar() {
         )}
       </div>
 
-      {/* compiler selector */}
+      {/* compiler selector with plain-language guidance */}
       <div className="dropdown">
         <button className="btn small" onClick={() => setMenu(menu === 'compiler' ? null : 'compiler')} title={t('compiler')}>
-          {project.compiler} <ChevronIcon width={12} height={12} style={{ transform: 'rotate(90deg)' }} />
+          <span className="compiler-label">{project.compiler}{engineUsed && project.compiler === 'latexmk' ? <small> · {engineUsed}</small> : null}</span>
+          <ChevronIcon width={12} height={12} style={{ transform: 'rotate(90deg)' }} />
         </button>
         {menu === 'compiler' && (
-          <div className="dropdown-menu" style={{ width: 270 }}>
+          <div className="dropdown-menu compiler-menu">
             <div className="dropdown-label">{t('compiler')}</div>
             {[
-              ['latexmk', lang === 'zh' ? '推荐 · 自动多轮编译 + 参考文献' : 'Recommended · auto reruns + BibTeX'],
-              ['pdflatex', lang === 'zh' ? '经典引擎 · 纯英文文档' : 'Classic engine · English-only docs'],
-              ['xelatex', lang === 'zh' ? '中文论文选这个（系统字体）' : 'For Chinese documents (system fonts)'],
-              ['lualatex', lang === 'zh' ? '新一代引擎 · 稍慢' : 'Modern engine · slightly slower'],
+              ['latexmk', tr('推荐 · 自动选择引擎、多轮编译、运行参考文献', 'Recommended · picks the engine, reruns, runs BibTeX')],
+              ['pdflatex', tr('经典引擎 · 仅纯英文文档', 'Classic engine · English-only documents')],
+              ['xelatex', tr('中文论文（使用系统字体）', 'For Chinese documents (system fonts)')],
+              ['lualatex', tr('新一代引擎 · 较慢', 'Modern engine · slower')],
             ].map(([c, hint]) => (
               <button key={c} className={`dropdown-item ${c === project.compiler ? 'selected' : ''}`}
                 onClick={() => { setCompiler(c); setMenu(null); }}>
@@ -96,32 +139,53 @@ export default function TopBar() {
         )}
       </div>
 
-      {/* compile button */}
+      {/* compile */}
       {running ? (
         <button className="btn primary" onClick={cancelCompile} style={{ minWidth: 96 }}>
           <span className="spin"><StopIcon width={13} height={13} /></span> {t('compiling')}…
         </button>
       ) : (
-        <button className="btn primary" onClick={() => compile()} style={{ minWidth: 96 }}>
+        <button className="btn primary" onClick={() => compile()} style={{ minWidth: 96 }} title="Ctrl+Enter">
           <PlayIcon width={13} height={13} /> {t('compile')}
         </button>
       )}
 
-      <button className="icon-btn" title={t('quickOpen')} onClick={() => openModal('quickopen')}>
-        <TerminalIcon />
-      </button>
-      <button className="icon-btn" title={t('commandPalette')} onClick={() => openModal('palette')}>
-        <CommandIcon />
-      </button>
-      <button className="icon-btn" title={t('clean')} onClick={cleanProject}><BroomIcon /></button>
+      <button className="icon-btn" title={`${tr('全项目搜索', 'Search project')} (Ctrl+Shift+F)`} onClick={() => openModal('search')}><SearchIcon /></button>
+      <button className="icon-btn" title={t('quickOpen')} onClick={() => openModal('quickopen')}><TerminalIcon /></button>
+      <button className="icon-btn" title={t('commandPalette')} onClick={() => openModal('palette')}><CommandIcon /></button>
+      {!isGuest && <button className="icon-btn" title={t('clean')} onClick={cleanProject}><BroomIcon /></button>}
       <button className="icon-btn" title={t('files')} onClick={refreshTree}><RefreshIcon /></button>
+
+      {/* layout */}
+      <div className="dropdown">
+        <button className="icon-btn" title={tr('布局', 'Layout')} onClick={() => setMenu(menu === 'layout' ? null : 'layout')}><LayoutIcon /></button>
+        {menu === 'layout' && (
+          <div className="dropdown-menu" style={{ width: 260 }}>
+            <div className="dropdown-label">{tr('布局', 'Layout')}</div>
+            {LAYOUTS.map(([id, zh, en, key]) => (
+              <button key={id} className={`dropdown-item ${layout.preset === id ? 'selected' : ''}`} onClick={() => { useStore.getState().setPreset(id); setMenu(null); }}>
+                {tr(zh, en)} <span className="check" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>{key}</span>
+              </button>
+            ))}
+            <div className="dropdown-sep" />
+            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('sidebar'); }}>{tr('显示/隐藏侧栏', 'Toggle sidebar')} <span className="check">Ctrl+B</span></button>
+            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('preview'); }}>{tr('显示/隐藏 PDF', 'Toggle PDF')} <span className="check">Ctrl+Shift+E</span></button>
+            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('log'); }}>{tr('显示/隐藏问题面板', 'Toggle problems')} <span className="check">Ctrl+J</span></button>
+            <div className="dropdown-sep" />
+            <button className="dropdown-item" onClick={() => { useStore.getState().resetLayout(); setMenu(null); }}>{tr('重置布局与面板大小', 'Reset layout and sizes')}</button>
+          </div>
+        )}
+      </div>
 
       <div style={{ width: 1 }} />
       <button className="icon-btn" title={t('language')} onClick={toggleLang}><LangIcon /></button>
       <button className="icon-btn" title={t('theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
         {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
       </button>
-      <button className="icon-btn" title={t('settings')} onClick={() => openModal('settings')}><SettingsIcon /></button>
+      <button className="icon-btn" title={t('settings')} onClick={() => useStore.getState().openSettings('compile')}><SettingsIcon /></button>
+      <button className="icon-btn" title={t('shortcuts')} onClick={() => openModal('shortcuts')}><KeyboardIcon /></button>
+
+      {shareOpen && <div className="popover-anchor"><SharePopover onClose={() => setShareOpen(false)} /></div>}
     </div>
   );
 }
@@ -135,3 +199,4 @@ function collectTexFiles(node, out = [], prefix = '') {
   }
   return out;
 }
+void LinkIcon;

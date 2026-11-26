@@ -277,6 +277,7 @@ export default function HomePage() {
                         {tpl && <><span>·</span><span className="badge">{templateName(tpl)}</span></>}
                         <span>·</span>
                         <span className="badge green">{p.compiler}</span>
+                        {p.shared && <span className="badge yellow">{lang === 'zh' ? '协作中' : 'shared'}</span>}
                       </div>
                     </div>
                   </div>

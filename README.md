@@ -7,6 +7,7 @@
 **本地优先的 Overleaf 风格 LaTeX 编辑器 · A local-first, Overleaf-style LaTeX editor**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.2.0-34d399.svg)](https://github.com/Jensen-Yao/CSleaf/releases)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2d3946)](#-快速开始-quick-start)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-34d399.svg)](#-贡献-contributing)
@@ -14,9 +15,9 @@
 *无需 Docker · 无需联网 · 数据完全留在本机*
 *No Docker · No cloud · Your papers never leave your machine*
 
-[功能特性](#-功能特性-features) · [快速开始](#-快速开始-quick-start) · [模板](#-内置模板-templates) · [快捷键](#-快捷键-shortcuts) · [在线预览页](https://jensen-yao.github.io/CSleaf/)
+[功能特性](#-功能特性-features) · [界面预览](#-界面预览-screenshots) · [快速开始](#-快速开始-quick-start) · [快捷键](#️-快捷键-shortcuts) · [在线预览页](https://jensen-yao.github.io/CSleaf/)
 
-<img src="screenshots/editor.png" width="920" alt="CSleaf editor with live PDF preview"/>
+<img src="screenshots/editor.png" width="920" alt="CSleaf editor with squiggles pinpointing LaTeX errors and a Chinese problems panel"/>
 
 </div>
 
@@ -28,40 +29,78 @@
 
 - **Overleaf** 好用但要联网、免费版编译有限制，私有化部署又要拖一整套 Docker；
 - **TeXstudio / TeXmaker** 功能全，但界面停留在上个时代，PDF 预览体验割裂；
-- **VS Code + LaTeX Workshop** 强大，但配置繁琐，不是为「打开就写」设计的。
+- **VS Code + LaTeX Workshop** 强大，但配置繁琐，不是为「打开就写」设计的；
+- 报错时只知道「第几行出错了」，却不知道**是哪个命令**、**为什么**、**怎么改**。
 
-**CSleaf 把 Overleaf 的体验搬回本地**：一条命令启动，浏览器里获得完整的三栏写作环境——左侧项目文件树、中间 Monaco 编辑器、右侧实时 PDF 预览。编译走你本机已有的 TeX Live / MiKTeX，所有数据都在你自己的磁盘上。
+**CSleaf 把 Overleaf 的体验搬回本地，并让排错像用现代 IDE 一样直观**：一条命令启动，浏览器里获得完整的三栏写作环境；错误精确到出错的那个命令，附带中文解释和一键修复，还能接你自己的 AI 做深度分析。所有数据都在你自己的磁盘上。
 
 ## 🌟 功能特性 Features
 
-**项目管理**
-- 🗂️ 项目画廊：创建 / 重命名 / 复制 / 删除 / 导出 ZIP / 从 ZIP 导入（支持 GitHub 下载的项目压缩包）
-- 📚 19 个开箱即用的模板：中英文论文、IEEE 会议/期刊、ACM、Springer LNCS、Elsevier、Beamer（中英）、毕业论文、实验报告、组会汇报、审稿回复、作业、海报、简历、数学笔记……全部经过真实编译验证
+### 🐞 智能诊断——错误精确到命令，而不是一行
+- **波浪线定位到出错的命令**：解析 TeX 日志并与源码比对，`\undefinedcmd`、多余的 `&`、拼错的 `\ref{…}` 都会准确框出
+- **中文解释**：悬停或问题面板里直接说明「原因 / 怎么改」，不用再搜英文报错
+- **一键快速修复**：行首灯泡提供修复，如删除多余的 `\end{}`、补全环境、在引用前加 `~`、导言区添加缺失宏包、中文文档一键切换 xelatex
+- **实时规则检查**（无需编译，保存即刷新）：环境不配对、`$`/大括号未闭合、引用不存在的标签、文献条目缺失、图片 / `\input` 文件不存在、**表格列数与列格式不符**、`\label` 写在 `\caption` 之前、用了命令却没载入对应宏包、中文文档却用 pdflatex、绝对路径图片等 25+ 条规则
+- **问题面板**：编译错误、警告与规则检查合并展示，可筛选，点击直达；排版提示（overfull / underfull）单独归类，不在编辑器里刷屏
 
-**编辑器（Monaco）**
-- 📝 LaTeX 语法高亮、括号匹配、代码折叠（`\begin{}...\end{}` 区域）
-- 🧠 智能补全：150+ 常用命令、环境代码片段，以及上下文感知补全
-  - `\ref{` → 自动列出全文所有 `\label{}`
-  - `\cite{` → 解析 `.bib` 文件，带标题预览
-  - `\input{` / `\includegraphics{` → 列出项目内对应文件
-- 📖 大纲导航：章节 / Beamer frame / 图表，点击跳转
-- 🔍 快速打开（`Ctrl+P`）、命令面板（`Ctrl+Shift+P`）、多标签页、自动保存
+### 🤖 AI 助手——接你自己的 API Key
+- **一键解读**：任何错误旁的 ✨ 按钮，AI 给出「原因 / 解决方法 / 修改建议」，能确定时附**可一键应用的修复**
+- **润色 / 翻译 / 解释**：选中文字右键即可，保留所有 LaTeX 命令与公式，结果可一键替换选区
+- **自由提问**：结合当前文件或选区回答写作问题
+- 兼容 OpenAI 接口：内置**智谱 GLM、DeepSeek、Kimi、通义千问、OpenAI、OpenRouter、硅基流动**预设，也支持本地 **Ollama**
+- **密钥只保存在本机** `workspace/settings.json`，请求由本地服务转发，浏览器永远拿不到密钥；编译与规则检查完全离线，不依赖 AI
 
-**编译与预览**
-- ⚡ 一键编译：支持 `latexmk`（自动多次运行 + BibTeX）/ `pdflatex` / `xelatex` / `lualatex`
-- 🔁 保存后自动编译（可关闭），PDF 原位刷新不闪屏
-- 🖥️ 高清 PDF 渲染：2x 超采样，任何缩放级别与高分屏下文字都锐利
-- 🖼️ **PDF 缩略图侧栏**：整篇文档一目了然，点击直达
-- 🔎 **PDF 内搜索**：匹配计数、上/下一个、高亮定位（Enter / Shift+Enter）
-- 🧭 **SyncTeX 正反向跳转**：`Alt+S` 从光标定位 PDF；双击 PDF 反向跳回源码
-- 🐞 错误/警告面板：解析 `.log` 精确到文件与行号，点击即达；未安装宏包时给出提示
-- 📄 PDF 预览：缩放、页码跳转、适应宽度/适应页面、总页数显示、下载
+### 👥 局域网实时协作
+- **真正的实时同编**（基于 Yjs CRDT）：同一局域网的合作用浏览器打开链接即可加入，看到彼此带姓名的彩色光标，同时编辑互不覆盖
+- **分享链接 + 二维码**，可随时切换「可编辑 / 仅查看」，只读访客的修改会在服务端被拒绝
+- 共享编译结果：任何一方编译，所有人的 PDF 同步刷新；在线成员一目了然
+- **令牌鉴权**：访客只能访问被分享的那个项目；AI 密钥、项目列表、设置对访客不可见
+- 不开启协作时服务只监听本机；并内置针对跨站请求与 DNS 重绑定的防护
 
-**界面与体验**
-- 🌗 深色 / 浅色双主题，叶绿主色调，可拖拽调整三栏布局
-- 🌏 中英双语界面，一键切换
-- 📊 状态栏：TeX 发行版检测、字数统计（点击打开**项目统计面板**：全项目中英文字数、章节/图表/公式/引用计数、上次编译状态）、光标位置、自动编译开关
-- 🧹 一键清理辅助文件（`.aux/.log/.bbl/...`），文件树自动隐藏编译产物
+### 📄 更多格式预览
+- **Markdown**：KaTeX 公式、代码高亮、表格（渲染结果经消毒，可安全打开外部文件），一键切回源码
+- **Word / PowerPoint / Excel / RTF**（.doc .docx .pptx .xlsx …）：通过本机 LibreOffice 转 PDF 高保真预览；没有 LibreOffice 时 .docx 退化为简化排版
+- 图片（点击缩放）、独立 PDF、HTML（沙箱）、CSV/TSV 表格、音视频
+
+### 🖥️ 布局随你摆
+- **5 种布局预设**：三栏 / 上下 / PDF 在左 / 仅编辑器 / 仅 PDF（`Alt+1…5`）
+- 任意面板一键**最大化**，`Esc` 还原；分隔条可拖动、双击复位
+- **拖放**：把文件树里的图片拖进编辑器自动生成 `figure` 环境，拖 `.tex` 生成 `\input{}`；把系统里的文件拖进来直接上传；标签页可拖动排序
+
+### 🚀 写作增效
+- **版本历史**：每次编译前自动快照，可**并排对比**任意两个版本、一键恢复
+- **全项目搜索**（支持正则 / 大小写 / 全词），点击结果直达
+- **DOI / arXiv → BibTeX**：粘贴链接自动抓取并追加到 `.bib`
+- **编译器自动选择**：`latexmk` 模式下自动识别中文文档改用 xelatex，新手不必纠结该选哪个
+- 编译后 PDF 自动定位到光标处、PDF 夜间模式、用系统阅读器打开 PDF、清理辅助文件
+- 8 → **19 个内置模板**，每个都有真实编译预览与中文详解，支持把自己的项目**存为模板**、从 ZIP 导入模板
+
+## 🖼️ 界面预览 Screenshots
+
+| 诊断：波浪线 + 中文解释 | AI 解读与一键修复 |
+|---|---|
+| <img src="screenshots/diagnostics.png" alt="diagnostics"/> | <img src="screenshots/ai.png" alt="AI explanation"/> |
+
+| 局域网实时协作 | 分享链接与二维码 |
+|---|---|
+| <img src="screenshots/collab.png" alt="collaboration"/> | <img src="screenshots/share.png" alt="share panel"/> |
+
+| 版本对比 | Markdown 预览 · 全项目搜索 |
+|---|---|
+| <img src="screenshots/history.png" alt="version diff"/> | <img src="screenshots/search.png" alt="search"/> |
+
+<details>
+<summary>更多截图</summary>
+
+| 模板库 | 加入协作 |
+|---|---|
+| <img src="screenshots/templates.png" alt="templates"/> | <img src="screenshots/join.png" alt="join"/> |
+
+| 浅色主题 | 首页 |
+|---|---|
+| <img src="screenshots/light.png" alt="light theme"/> | <img src="screenshots/home.png" alt="home"/> |
+
+</details>
 
 ## 🚀 快速开始 Quick Start
 
@@ -76,6 +115,7 @@ CSleaf 只负责编辑和调用编译器，需要一个 TeX 发行版：
 | Linux | TeX Live | `sudo apt install texlive-full` |
 
 > CSleaf 会自动扫描 PATH 以及各盘符下的 TeX Live / MiKTeX / TinyTeX 安装（包括 `E:\texlive\2026` 这类非 C 盘安装），也可在 **设置** 中手动指定路径。
+> 可选：安装 [LibreOffice](https://www.libreoffice.org/) 以获得 Word / PPT / Excel 的高保真预览。
 
 ### 1. 启动 CSleaf
 
@@ -86,9 +126,19 @@ npm run setup     # 安装依赖 + 构建前端
 npm start         # 启动 → 自动打开 http://127.0.0.1:4513
 ```
 
-从模板新建项目，`Ctrl+Enter` 编译，开始写作 🎉
+Windows 下也可以直接**双击 `CSleaf-双击启动.vbs`**（无窗口启动并打开浏览器）。
+
+从模板新建项目 → `Ctrl+Enter` 编译 → 开始写作 🎉
 
 > 端口可用 `PORT=8080 npm start` 修改；论文数据保存在 `workspace/` 目录（已 gitignore，不会误提交）。
+
+### 2. 连接 AI（可选）
+
+**设置 → AI 助手**：选择服务商 → 粘贴 API Key → 发送一条测试消息。之后问题面板和右键菜单里就能使用 AI。
+
+### 3. 局域网协作
+
+打开项目 → 右上角「协作」→ 选择「可编辑」或「仅查看」→ 把链接或二维码发给同一网络的同伴。
 
 ## 🎓 内置模板 Templates（19 个，全部真机编译验证）
 
@@ -118,40 +168,44 @@ npm start         # 启动 → 自动打开 http://127.0.0.1:4513
 
 | 快捷键 | 功能 |
 |---|---|
-| `Ctrl + Enter` | 编译 |
-| `Ctrl + S` | 保存（默认已自动保存） |
-| `Ctrl + P` | 快速打开文件 |
-| `Ctrl + Shift + P` | 命令面板 |
-| `Ctrl + B` / `Ctrl + Shift + E` / `Ctrl + J` | 切换 侧栏 / PDF 预览 / 日志面板 |
-| `Alt + S` | SyncTeX：光标 → PDF |
-| 双击 PDF | SyncTeX：PDF → 源码 |
+| `Ctrl + Enter` | 编译（自动先保存所有改动） |
+| `Ctrl + F` / `Ctrl + H` | 当前文件查找 / 替换 |
+| `Ctrl + Shift + F` | 全项目搜索 |
+| `Ctrl + P` / `Ctrl + Shift + P` | 快速打开文件 / 命令面板 |
+| `Ctrl + .` | 快速修复（也可点击行首灯泡） |
+| `Alt + S` | SyncTeX：光标 → PDF（双击 PDF 反向跳转） |
+| `Alt + 1 … 5` | 切换布局 |
+| `Ctrl + B` / `Ctrl + Shift + E` / `Ctrl + J` | 侧栏 / PDF 预览 / 问题面板 |
+| `Ctrl + Shift + H` | 版本历史 |
 
 ## 🏗️ 架构 Architecture
 
 ```
 ┌────────────────────────── 浏览器 Browser ──────────────────────────┐
-│  React 18 · Monaco Editor(LaTeX 语言) · PDF.js · Zustand · Vite    │
+│  React 18 · Monaco Editor（LaTeX 语言/诊断/快速修复）· PDF.js       │
+│  Yjs + y-monaco（协同）· KaTeX + marked（Markdown 预览）· Zustand  │
 └──────────────────────────────┬─────────────────────────────────────┘
-                    REST + WebSocket (127.0.0.1:4513)
+                 REST + WebSocket (127.0.0.1:4513, 分享时另开局域网入口)
 ┌──────────────────────────────┴─────────────────────────────────────┐
 │  Node.js · Express · ws                                            │
-│  项目/文件 CRUD · ZIP 导入导出 · 编译编排(latexmk/xelatex+重跑+BibTeX)│
-│  日志解析(错误定位/警告/缺失宏包) · SyncTeX CLI 封装 · TeX 自动探测  │
+│  项目/文件 CRUD · 编译编排(latexmk / xelatex + 引擎自动识别)        │
+│  日志解析（定位到出错命令）· 规则检查器 · 版本快照 · 全文搜索       │
+│  Yjs 协同房间（权威文档 + 落盘）· 令牌鉴权 · AI 代理（密钥不出本机）│
+│  LibreOffice 转换 · DOI/arXiv → BibTeX                             │
 └──────────────────────────────┬─────────────────────────────────────┘
-                        本机 TeX 发行版（TeX Live / MiKTeX / TinyTeX）
+                     本机 TeX 发行版（TeX Live / MiKTeX / TinyTeX）
 ```
 
-- 仅 4 个后端运行时依赖（express / ws / multer / adm-zip），前端 Monaco 与 PDF.js 全部本地打包，**内网离线可用**
-- 默认只绑定 `127.0.0.1`
+- 后端仅 4 个运行时依赖 + Yjs；前端 Monaco 与 PDF.js 全部本地打包，**内网离线可用**
+- 默认只绑定 `127.0.0.1`；仅在开启协作时于局域网地址开放入口，并要求有效分享令牌
 
 ## 🗺️ Roadmap
 
-- [ ] Git 集成（项目级版本历史）
-- [ ] 拼写检查与语法提示（ChkTeX / LanguageTool）
-- [ ] 富文本公式/表格插入向导
-- [ ] 多项目全文搜索
-- [ ] 桌面壳（Electron/Tauri）与安装包
-- [ ] 中文参考文献样式（GB/T 7714）模板
+- [ ] Git 集成（项目级提交历史）
+- [ ] 拼写检查（中英文）
+- [ ] 表格 / 公式 / 图片插入向导
+- [ ] 项目级重命名（批量替换标签与引用）
+- [ ] 桌面壳（Tauri）与安装包
 
 ## 🤝 贡献 Contributing
 
@@ -169,7 +223,7 @@ npm start         # 后端
 
 ## 🙏 致谢 Acknowledgements
 
-灵感与依赖来自这些优秀的开源项目：[Overleaf](https://github.com/overleaf/overleaf)（产品形态）、[LaTeX Workshop](https://github.com/James-Yu/LaTeX-Workshop)（编译/解析思路）、[Monaco Editor](https://github.com/microsoft/monaco-editor)、[PDF.js](https://github.com/mozilla/pdf.js)、[TinyTeX](https://github.com/rstudio/tinytex)。
+灵感与依赖来自这些优秀的开源项目：[Overleaf](https://github.com/overleaf/overleaf)（产品形态）、[LaTeX Workshop](https://github.com/James-Yu/LaTeX-Workshop)（编译 / 解析思路）、[Monaco Editor](https://github.com/microsoft/monaco-editor)、[PDF.js](https://github.com/mozilla/pdf.js)、[Yjs](https://github.com/yjs/yjs)、[KaTeX](https://github.com/KaTeX/KaTeX)、[TinyTeX](https://github.com/rstudio/tinytex)。
 
 <div align="center">
 <i>如果 CSleaf 对你有帮助，欢迎点一个 ⭐</i>

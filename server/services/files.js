@@ -20,6 +20,10 @@ function isArtifact(name) {
   return BUILD_ARTIFACTS.has(ext);
 }
 
+// CSleaf's own metadata / history never show up in the file tree or exports
+const HIDDEN = new Set(['.csleaf.json', '.history', '.csleaf-template.json', '.preview-cache', '.my-templates']);
+const isHidden = (name) => HIDDEN.has(name);
+
 /** Build a nested file tree, hiding TeX build artifacts. */
 function buildTree(project) {
   const node = { name: project.name || project.id, type: 'folder', children: readDir(project, project.dir) };
@@ -31,7 +35,7 @@ function readDir(project, absDir) {
   let entries = [];
   try { entries = fs.readdirSync(absDir, { withFileTypes: true }); } catch { return out; }
   for (const e of entries) {
-    if (e.name === '.csleaf.json' || isArtifact(e.name)) continue;
+    if (isHidden(e.name) || isArtifact(e.name)) continue;
     const abs = path.join(absDir, e.name);
     if (e.isDirectory()) {
       out.push({ name: e.name, path: relPath(project, abs), type: 'folder', children: readDir(project, abs) });
@@ -127,7 +131,7 @@ function exportZip(project) {
 
 function addDirToZip(project, absDir, relPrefix, zip) {
   for (const e of fs.readdirSync(absDir, { withFileTypes: true })) {
-    if (e.name === '.csleaf.json' || isArtifact(e.name)) continue;
+    if (isHidden(e.name) || isArtifact(e.name)) continue;
     const abs = path.join(absDir, e.name);
     const rel = relPrefix ? `${relPrefix}/${e.name}` : e.name;
     if (e.isDirectory()) addDirToZip(project, abs, rel, zip);
@@ -140,6 +144,7 @@ function cleanArtifacts(project) {
   let removed = 0;
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory() && e.name === '.history') continue; // keep version history intact
       const abs = path.join(dir, e.name);
       if (e.isDirectory()) { walk(abs); continue; }
       if (isArtifact(e.name)) { fs.rmSync(abs); removed++; }
@@ -176,5 +181,5 @@ function parseBibFile(content) {
 
 module.exports = {
   buildTree, readFile, writeFile, createEntry, renameEntry, deleteEntry,
-  saveUploaded, exportZip, cleanArtifacts, parseBibFile, safePath, isArtifact,
+  saveUploaded, exportZip, cleanArtifacts, parseBibFile, safePath, isArtifact, isHidden, isTextFile,
 };

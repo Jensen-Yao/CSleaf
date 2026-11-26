@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 
 export default function StatusBar() {
   const t = useStore(s => s.t);
+  const tr = useStore(s => s.tr);
   const texInfo = useStore(s => s.texInfo);
   const cursor = useStore(s => s.cursor);
   const wordCount = useStore(s => s.wordCount);
@@ -13,14 +14,19 @@ export default function StatusBar() {
   const reDetectTex = useStore(s => s.reDetectTex);
   const loadSystem = useStore(s => s.loadSystem);
   const openModal = useStore(s => s.openModal);
+  const openSettings = useStore(s => s.openSettings);
+  const collab = useStore(s => s.collab);
+  const isGuest = useStore(s => s.isGuest);
+  const issues = useStore(s => {
+    let n = 0;
+    for (const arr of Object.values(s.diagnostics.lint)) n += arr.filter((m) => m.severity !== 'hint').length;
+    return n + (s.compileState.result?.log?.errors?.length || 0);
+  });
 
   async function toggleAutoCompile() {
     const next = !serverSettings.autoCompile;
     useStore.setState({ serverSettings: { ...serverSettings, autoCompile: next } });
-    try {
-      const { api } = await import('../lib/api');
-      await api.saveSettings({ autoCompile: next });
-    } catch {}
+    if (!isGuest) { try { await useStore.getState().saveServerSettings({ autoCompile: next }); } catch { /* ignore */ } }
   }
 
   if (!project) return null;
@@ -30,21 +36,28 @@ export default function StatusBar() {
       <span
         className={`item clickable ${texInfo?.available ? 'green' : ''}`}
         title={texInfo?.version || t('noTexHint')}
-        onClick={async () => { const info = await reDetectTex(); loadSystem(); }}>
-        {texInfo?.available ? `● ${texInfo.distro}${texInfo.version ? ` · ${texInfo.version.replace(/^.*?(TeX Live|MiKTeX|TinyTeX)/, '$1')}` : ''}` : `○ ${t('noTex')}`}
+        onClick={async () => { if (isGuest) { openSettings('editor'); return; } await reDetectTex(); loadSystem(); }}>
+        {texInfo?.available ? `● ${texInfo.distro}` : `○ ${t('noTex')}`}
       </span>
+      {compileState.result?.engine && <span className="item" title={tr('本次编译使用的引擎', 'engine used for the last compile')}>{compileState.result.engine}</span>}
       <span className="item">{project.compiler} · {project.mainFile}</span>
       <span className="spacer" />
-      {compileState.running && <span className="item pulse green">● {t('compiling')}…</span>}
-      <span className="item clickable" onClick={toggleAutoCompile}
-        title={t('autoCompile')}>
-        {serverSettings.autoCompile ? '⟳ ON' : '⟳ OFF'}
+      {collab.active && (
+        <span className={`item ${collab.status}`} title={tr('协作连接状态', 'collaboration link')}>
+          <span className="dot-state" /> {isGuest ? tr('协作', 'collab') : tr('局域网协作', 'LAN sharing')} · {collab.users.length} {tr('人', 'online')}
+        </span>
+      )}
+      {compileState.running && <span className="item pulse green">● {compileState.message || t('compiling')}…</span>}
+      <span className={`item clickable ${issues ? 'has-issues' : ''}`} onClick={() => useStore.getState().setLayout({ logOpen: true })} title={tr('问题', 'Problems')}>
+        {issues ? `⚠ ${issues}` : '✓'}
+      </span>
+      <span className="item clickable" onClick={toggleAutoCompile} title={t('autoCompile')}>
+        ⟳ {serverSettings.autoCompile ? 'ON' : 'OFF'}
       </span>
       <span className="item" onClick={() => openModal('shortcuts')} style={{ cursor: 'pointer' }}>
         Ln {cursor.line}, Col {cursor.col}
       </span>
-      <span className="item clickable" onClick={() => openModal('stats')}
-        title={`${t('statsTitle')} — ${t('wordCount')}`}>
+      <span className="item clickable" onClick={() => openModal('stats')} title={t('statsTitle')}>
         {t('wordCount')} {lang === 'zh'
           ? `${wordCount.cjk + wordCount.words}`
           : wordCount.cjk ? `${wordCount.cjk} CJK · ${wordCount.words} words` : `${wordCount.words}`}

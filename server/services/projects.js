@@ -22,7 +22,7 @@ function writeMeta(dir, meta) {
 }
 
 /** List all projects (scan workspace folders containing .csleaf.json). */
-function listProjects() {
+function listProjects(opts = {}) {
   fs.mkdirSync(WORKSPACE_DIR, { recursive: true });
   const projects = [];
   for (const entry of fs.readdirSync(WORKSPACE_DIR, { withFileTypes: true })) {
@@ -30,14 +30,38 @@ function listProjects() {
     const dir = path.join(WORKSPACE_DIR, entry.name);
     const meta = readMeta(dir);
     if (!meta) continue;
-    projects.push({
+    const base = {
       id: meta.id, name: meta.name, template: meta.template || 'blank',
       mainFile: meta.mainFile || 'main.tex', compiler: meta.compiler || 'latexmk',
       createdAt: meta.createdAt, updatedAt: meta.updatedAt,
-    });
+      shared: !!(meta.share && meta.share.token),
+      shareMode: meta.share && meta.share.token ? meta.share.mode : null,
+    };
+    if (opts.withMeta) Object.assign(base, { share: meta.share || null, options: meta.options || {} });
+    projects.push(base);
   }
   projects.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   return projects;
+}
+
+/** Update a project's meta through a mutator (atomic read-modify-write). */
+function updateMeta(project, mutate) {
+  const meta = readMeta(project.dir) || { id: project.id, name: project.name, mainFile: project.mainFile, compiler: project.compiler };
+  mutate(meta);
+  meta.updatedAt = Date.now();
+  writeMeta(project.dir, meta);
+  return meta;
+}
+
+/** Start (mode 'edit' | 'view'), change or stop (mode null) LAN sharing. The link stays valid across mode changes. */
+function setShare(project, mode) {
+  const meta = updateMeta(project, (m) => {
+    if (!mode) { delete m.share; return; }
+    if (!m.share || !m.share.token) m.share = { token: crypto.randomBytes(12).toString('base64url'), createdAt: Date.now() };
+    m.share.mode = mode;
+  });
+  require('./collab').rebuildTokenCache();
+  return meta.share || null;
 }
 
 function getProject(projectId) {
@@ -162,6 +186,9 @@ function touchProject(project) {
 function deleteProject(project) {
   // kill any running compiler that may hold handles inside the folder (Windows EPERM)
   try { require('./tex').cancelCompile(project.id); } catch {}
+  // persist any collaborative edits still in memory, then drop the rooms
+  try { const collab = require('./collab'); collab.flushProject(project.id); collab.closeProjectRooms(project.id, 'project-deleted'); } catch {}
+  try { require('./collab').rebuildTokenCache(); } catch {}
   try {
     fs.rmSync(project.dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 });
   } catch (e) {
@@ -180,22 +207,22 @@ function deleteProject(project) {
 function duplicateProject(project) {
   const pid = id();
   const dir = path.join(WORKSPACE_DIR, pid);
-  copyDir(project.dir, dir, ['.csleaf.json']);
+  copyDir(project.dir, dir, ['.csleaf.json', '.history']);
   const now = Date.now();
-  writeMeta(dir, { id: pid, name: `${project.name} (copy)`, template: project.template, mainFile: project.mainFile, compiler: project.compiler, createdAt: now, updatedAt: now });
+  writeMeta(dir, { id: pid, name: `${project.name} (copy)`, template: project.template, mainFile: project.mainFile, compiler: project.compiler, options: project.options || {}, createdAt: now, updatedAt: now });
   return { id: pid, name: `${project.name} (copy)` };
 }
 
-function updateProjectConfig(project, patch) {
-  const meta = readMeta(project.dir);
-  if (patch.mainFile !== undefined) meta.mainFile = patch.mainFile;
-  if (patch.compiler !== undefined) meta.compiler = patch.compiler;
-  meta.updatedAt = Date.now();
-  writeMeta(project.dir, meta);
+function updateProjectConfig(project, patch = {}) {
+  updateMeta(project, (meta) => {
+    if (patch.mainFile !== undefined) meta.mainFile = patch.mainFile;
+    if (patch.compiler !== undefined) meta.compiler = patch.compiler;
+    if (patch.options && typeof patch.options === 'object') meta.options = { ...(meta.options || {}), ...patch.options };
+  });
 }
 
 module.exports = {
   listProjects, getProject, createProject, importProjectFromZip,
-  renameProject, deleteProject, duplicateProject, updateProjectConfig,
+  renameProject, deleteProject, duplicateProject, updateProjectConfig, updateMeta, setShare,
   findMainTex, touchProject, validName,
 };
