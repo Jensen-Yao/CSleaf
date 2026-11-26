@@ -8,6 +8,7 @@ import CommandPalette from './components/CommandPalette.jsx';
 import ShortcutsModal from './components/ShortcutsModal.jsx';
 import StatsModal from './components/StatsModal.jsx';
 import SearchModal from './components/SearchModal.jsx';
+import HelpCenter from './components/HelpCenter.jsx';
 import DialogHost from './components/DialogHost.jsx';
 import JoinPage, { EndedPage } from './components/JoinPage.jsx';
 import { CheckIcon, AlertIcon, WarnIcon } from './components/Icons.jsx';
@@ -16,6 +17,21 @@ export default function App() {
   const view = useStore(s => s.view);
   const theme = useStore(s => s.theme);
   const toasts = useStore(s => s.toasts);
+
+  useEffect(() => {
+    // F1 opens the Help Center from anywhere. Monaco swallows keydown inside the editor,
+    // so listen in the capture phase — before the editor sees it — and claim the key for
+    // ourselves (the browser's own F1 page is not useful here).
+    const onKey = (e) => {
+      if (e.key !== 'F1' || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const s = useStore.getState();
+      if (s.modal === 'help') s.closeModal(); else s.openHelp(s.help.page);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
 
   useEffect(() => {
     // a share link (#/s/<token>) leads straight to the join page
@@ -69,6 +85,7 @@ function GlobalModals() {
       {modal === 'shortcuts' && <ShortcutsModal />}
       {modal === 'stats' && <StatsModal />}
       {modal === 'search' && <SearchModal />}
+      {modal === 'help' && <HelpCenter />}
     </>
   );
 }

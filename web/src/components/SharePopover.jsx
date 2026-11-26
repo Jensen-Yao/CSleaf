@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator';
 import { useStore } from '../lib/store';
 import { setUserName } from '../lib/live.js';
 import { UsersIcon, CopyIcon, CheckIcon, RotateIcon, LinkIcon, WifiIcon } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 /** Owner's sharing panel: turn LAN collaboration on/off, copy the link, show the QR code and who is online. */
 export default function SharePopover({ onClose }) {
@@ -41,6 +42,7 @@ export default function SharePopover({ onClose }) {
     <div className="share-popover" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
       <div className="share-head">
         <div className="share-title"><UsersIcon width={15} height={15} /> {tr('局域网协作', 'LAN collaboration')}</div>
+        {active && <HelpButton context="collab" size={13} />}
         {!active && <button className="btn small" onClick={onClose}>{tr('关闭', 'Close')}</button>}
       </div>
 

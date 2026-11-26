@@ -143,7 +143,13 @@ export function makeT(lang) {
 }
 
 export function detectLang() {
-  const saved = localStorage.getItem('csleaf.lang');
-  if (saved) return saved;
+  // the store persists preferences with JSON.stringify, so the value is stored as "zh" (quoted)
+  try {
+    const raw = localStorage.getItem('csleaf.lang');
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved === 'zh' || saved === 'en') return saved;
+    }
+  } catch { /* fall through to the browser language */ }
   return navigator.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en';
 }

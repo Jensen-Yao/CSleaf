@@ -6,6 +6,7 @@ import { useStore } from '../lib/store';
 import { registerLatex } from '../lib/latex/language.js';
 import { languageOf } from './EditorPane.jsx';
 import { HistoryIcon, RotateIcon, CloseIcon, ColumnsIcon } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 const REASONS = {
   manual: ['手动编译', 'manual compile'], auto: ['自动编译', 'auto compile'], 'before-restore': ['恢复前备份', 'before restore'],
@@ -53,7 +54,7 @@ export default function HistoryPanel() {
           </button>
         )}
       </div>
-      {history.length === 0 && <div className="panel-empty">{tr('还没有快照。编译一次项目即可创建第一个。', 'No snapshots yet — compile the project to create the first one.')}</div>}
+      {history.length === 0 && <div className="panel-empty">{tr('还没有快照。编译一次项目即可创建第一个。', 'No snapshots yet — compile the project to create the first one.')}<div style={{ marginTop: 8 }}><HelpButton context="history" size={13} /></div></div>}
       {history.map((snap) => (
         <div key={snap.ts} className="snap-card">
           <div className="snap-row">

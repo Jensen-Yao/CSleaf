@@ -7,6 +7,7 @@ import {
   ZoomInIcon, ZoomOutIcon, ArrowLeftIcon, ArrowRightIcon, DownloadIcon,
   CrosshairIcon, AlertIcon, ListIcon, SearchIcon, ChevronsIcon, CloseIcon, MoonIcon, ExternalIcon,
 } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -223,6 +224,7 @@ export default function PdfViewer() {
         <div style={{ flex: 1 }} />
         <button className={`icon-btn ${thumbsOpen ? 'active' : ''}`} style={{ width: 26, height: 26 }}
           title={t('thumbnails')} onClick={() => setThumbsOpen(o => !o)}><ListIcon width={13} height={13} /></button>
+        <HelpButton context="shortcuts" size={13} />
         <button className={`icon-btn ${search.open ? 'active' : ''}`} style={{ width: 26, height: 26 }}
           title={t('search')} onClick={() => setSearch(s => ({ ...s, open: !s.open }))}><SearchIcon width={13} height={13} /></button>
         <div style={{ width: 1, height: 18, background: 'var(--border)' }} />

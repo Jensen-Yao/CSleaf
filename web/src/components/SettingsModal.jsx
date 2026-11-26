@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { api, streamAI } from '../lib/api';
 import { CheckIcon, AlertIcon, RefreshIcon, CopyIcon, SparklesIcon } from './Icons.jsx';
 import { setUserName } from '../lib/live.js';
+import HelpButton from './HelpButton.jsx';
 
 const COMPILER_INFO = [
   { id: 'latexmk', rec: true, desc: { zh: '推荐：自动选择引擎（中文自动用 xelatex）、多轮编译、自动运行参考文献。不确定就选它', en: 'Recommended: picks the engine (Chinese → xelatex), reruns as needed and runs BibTeX' } },
@@ -77,6 +78,10 @@ export default function SettingsModal() {
             {TABS.map(([id, label]) => (
               <button key={id} className={`settings-nav-item ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>{label}</button>
             ))}
+            <div className="settings-nav-help">
+              <HelpButton context={tab === 'ai' ? 'ai' : tab === 'compile' ? 'compilers' : 'settings'} size={13} />
+              <span>{tr('关于这些设置', 'About these settings')}</span>
+            </div>
           </aside>
           <div className="settings-content">
             {tab === 'compile' && server && <CompileTab {...{ server, setServer, texInfo, showAdvanced, setShowAdvanced, redetect, tr, t, toast }} />}

@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { api } from '../lib/api';
 import TemplateDetailModal from './TemplateDetailModal.jsx';
+import Onboarding from './Onboarding.jsx';
 import {
   PlusIcon, UploadIcon, TrashIcon, CopyIcon, EditIcon, DownloadIcon,
   SettingsIcon, SunIcon, MoonIcon, LangIcon, FolderIcon, CommandIcon,
   CheckIcon, AlertIcon, BookmarkIcon,
 } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 // per-template cover: single letter + gradient
 export const TPL_STYLE = {
@@ -130,6 +132,7 @@ export default function HomePage() {
         <button className="icon-btn" title={t('theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </button>
+        <HelpButton context="quickstart" size={16} />
         <button className="icon-btn" title={t('settings')} onClick={() => openModal('settings')}><SettingsIcon /></button>
       </div>
 
@@ -167,6 +170,8 @@ export default function HomePage() {
         </div>
       </div>
 
+      <Onboarding />
+
       {/* projects / templates */}
       <div className="home-body">
         <div className="home-toolbar">
@@ -195,9 +200,7 @@ export default function HomePage() {
                 <UploadIcon width={14} height={14} /> {t('importTemplate')}
               </button>
               <input ref={tplFileRef} type="file" accept=".zip" hidden onChange={handleTemplateImport} />
-              <span className="settings-hint" style={{ padding: '7px 12px' }}>
-                {lang === 'zh' ? '导入 .zip 模板包（如 GitHub 上的模板仓库），或把项目「存为我的模板」' : 'Import a .zip template pack, or save any project as a template'}
-              </span>
+              <HelpButton context="templates" size={14} />
             </>
           )}
         </div>

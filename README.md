@@ -7,7 +7,8 @@
 **本地优先的 Overleaf 风格 LaTeX 编辑器 · A local-first, Overleaf-style LaTeX editor**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-34d399.svg)](https://github.com/Jensen-Yao/CSleaf/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-34d399.svg)](https://github.com/Jensen-Yao/CSleaf/releases)
+[![Docs](https://img.shields.io/badge/文档-用户手册-7dd3fc.svg)](docs/manual/index.md)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2d3946)](#-快速开始-quick-start)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-34d399.svg)](#-贡献-contributing)
@@ -15,7 +16,7 @@
 *无需 Docker · 无需联网 · 数据完全留在本机*
 *No Docker · No cloud · Your papers never leave your machine*
 
-[功能特性](#-功能特性-features) · [界面预览](#-界面预览-screenshots) · [快速开始](#-快速开始-quick-start) · [快捷键](#️-快捷键-shortcuts) · [在线预览页](https://jensen-yao.github.io/CSleaf/)
+[功能特性](#-功能特性-features) · [界面预览](#-界面预览-screenshots) · [快速开始](#-快速开始-quick-start) · [使用文档](#-使用文档-help--docs) · [快捷键](#️-快捷键-shortcuts) · [在线预览页](https://jensen-yao.github.io/CSleaf/)
 
 <img src="screenshots/editor.png" width="920" alt="CSleaf editor with squiggles pinpointing LaTeX errors and a Chinese problems panel"/>
 
@@ -89,8 +90,16 @@
 |---|---|
 | <img src="screenshots/history.png" alt="version diff"/> | <img src="screenshots/search.png" alt="search"/> |
 
+| 帮助中心（`F1`，可搜索） | 首次使用的上手清单 |
+|---|---|
+| <img src="screenshots/help.png" alt="help center"/> | <img src="screenshots/onboarding.png" alt="onboarding checklist"/> |
+
 <details>
 <summary>更多截图</summary>
+
+| 帮助中心 · 搜索 | Help Center (English) |
+|---|---|
+| <img src="screenshots/help-search.png" alt="help search"/> | <img src="screenshots/help-en.png" alt="help center in English"/> |
 
 | 模板库 | 加入协作 |
 |---|---|
@@ -164,10 +173,31 @@ Windows 下也可以直接**双击 `CSleaf-双击启动.vbs`**（无窗口启动
 | 数学笔记 | latexmk | amsthm 定理环境 + 证明 |
 | Blank | latexmk | 最小可编译文档 |
 
+## 📖 使用文档 Help & Docs
+
+**应用内按 `F1`** 随时打开「帮助中心」：19 篇图文指南、支持全文搜索、跟随界面语言中英切换，并且是**上下文感知**的——每个面板旁的 `?` 按钮直达对应章节：
+
+| 你在哪里 | `?` 带你去 |
+|---|---|
+| 问题面板 | [看懂并修复报错](docs/manual/zh/diagnostics.md) · [常见报错速查](docs/manual/zh/common-errors.md) |
+| 顶栏编译器下拉 / 设置 → 编译 | [选择编译器](docs/manual/zh/compilers.md)（latexmk / pdflatex / xelatex 该选哪个） |
+| 分享面板 | [局域网实时协作](docs/manual/zh/collab.md) |
+| 侧栏「文献」 | [参考文献](docs/manual/zh/bibliography.md) |
+| 侧栏「历史」 | [版本历史](docs/manual/zh/history.md) |
+| AI 面板 / 设置 → AI | [AI 助手](docs/manual/zh/ai.md) |
+| 模板库 | [模板：使用、预览与自建](docs/manual/zh/templates.md) |
+
+首次打开时首页还有一份**上手清单**：检测你的 TeX 环境、引导创建第一个项目、介绍编译与帮助。
+
+完整目录（中 / 英）：**[docs/manual/index.md](docs/manual/index.md)** · [快速上手](docs/manual/zh/quickstart.md) · [故障排查](docs/manual/zh/troubleshooting.md) · [常见问题](docs/manual/zh/faq.md) · [English](docs/manual/en/quickstart.md)
+
+> 手册与应用内帮助来自同一份内容（`web/src/lib/help/content.js`），修改后运行 `node scripts/build-manual.mjs` 重新生成 Markdown。
+
 ## ⌨️ 快捷键 Shortcuts
 
 | 快捷键 | 功能 |
 |---|---|
+| `F1` | **打开帮助中心**（支持搜索） |
 | `Ctrl + Enter` | 编译（自动先保存所有改动） |
 | `Ctrl + F` / `Ctrl + H` | 当前文件查找 / 替换 |
 | `Ctrl + Shift + F` | 全项目搜索 |
@@ -177,6 +207,8 @@ Windows 下也可以直接**双击 `CSleaf-双击启动.vbs`**（无窗口启动
 | `Alt + 1 … 5` | 切换布局 |
 | `Ctrl + B` / `Ctrl + Shift + E` / `Ctrl + J` | 侧栏 / PDF 预览 / 问题面板 |
 | `Ctrl + Shift + H` | 版本历史 |
+
+全部快捷键见[应用内「快捷键」页](docs/manual/zh/shortcuts.md)。
 
 ## 🏗️ 架构 Architecture
 

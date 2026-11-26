@@ -25,11 +25,19 @@ const DEFAULT_LAYOUT = { sidebarWidth: 250, previewWidth: 520, previewHeight: 34
 
 export const useStore = create((set, get) => ({
   // ---------- modals & dialogs ----------
-  modal: null, // 'settings' | 'palette' | 'quickopen' | 'shortcuts' | 'stats' | 'search' | null
+  modal: null, // 'settings' | 'palette' | 'quickopen' | 'shortcuts' | 'stats' | 'search' | 'help' | null
   openModal: (modal) => set({ modal }),
   closeModal: () => set({ modal: null }),
   settingsTab: 'compile',
   openSettings: (tab = 'compile') => set({ modal: 'settings', settingsTab: tab }),
+
+  // ---------- help center ----------
+  help: { page: 'quickstart', q: '' },
+  /** Open the Help Center on a page id (or the page a context maps to). */
+  openHelp: (page = 'quickstart', q = '') => {
+    try { localStorage.setItem('csleaf.helpSeen', '1'); } catch { /* ignore */ }
+    set({ modal: 'help', help: { page, q } });
+  },
 
   // bilingual in-app dialogs (replace native prompt/confirm)
   dialog: null, // {kind:'input'|'confirm', title, label?, value?, placeholder?, okText?, danger?, onOk(value)}
@@ -565,6 +573,7 @@ export const useStore = create((set, get) => ({
     get().refreshDiagnostics();      // rule findings a moment later
     get().loadHistory();
     if (manual && result.ok && get().prefs.autoSync) setTimeout(() => window.dispatchEvent(new CustomEvent('csleaf:forward-sync')), 700);
+    if (result.ok) { try { localStorage.setItem('csleaf.compiledOnce', '1'); } catch { /* ignore */ } window.dispatchEvent(new CustomEvent('csleaf:compiled')); }
   },
   onRemoteCompile: (m) => {
     if (m.projectId !== get().project?.id) return;

@@ -6,6 +6,7 @@ import {
   ChevronIcon, RefreshIcon, BroomIcon, CommandIcon, KeyboardIcon, TerminalIcon,
   UsersIcon, LayoutIcon, LinkIcon, SearchIcon,
 } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 const LAYOUTS = [
   ['three', '三栏（文件 · 编辑 · PDF）', 'Three panes (files · editor · PDF)', 'Alt+1'],
@@ -173,6 +174,8 @@ export default function TopBar() {
             <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('log'); }}>{tr('显示/隐藏问题面板', 'Toggle problems')} <span className="check">Ctrl+J</span></button>
             <div className="dropdown-sep" />
             <button className="dropdown-item" onClick={() => { useStore.getState().resetLayout(); setMenu(null); }}>{tr('重置布局与面板大小', 'Reset layout and sizes')}</button>
+            <div className="dropdown-sep" />
+            <button className="dropdown-item" onClick={() => { setMenu(null); useStore.getState().openHelp('layouts'); }}>{tr('📖 布局与拖放帮助', '📖 Layout & drag-and-drop help')}</button>
           </div>
         )}
       </div>
@@ -182,6 +185,7 @@ export default function TopBar() {
       <button className="icon-btn" title={t('theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
         {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
       </button>
+      <HelpButton context="interface" size={16} />
       <button className="icon-btn" title={t('settings')} onClick={() => useStore.getState().openSettings('compile')}><SettingsIcon /></button>
       <button className="icon-btn" title={t('shortcuts')} onClick={() => openModal('shortcuts')}><KeyboardIcon /></button>
 

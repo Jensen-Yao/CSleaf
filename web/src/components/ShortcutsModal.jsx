@@ -55,6 +55,7 @@ export default function ShortcutsModal() {
           ))}
         </div>
         <div className="modal-foot">
+          <button className="btn ghost" style={{ marginRight: 'auto' }} onClick={() => useStore.getState().openHelp('shortcuts')}>{zh ? '打开完整帮助中心 (F1)' : 'Open the full Help Center (F1)'}</button>
           <button className="btn primary" onClick={closeModal}>OK</button>
         </div>
       </div>

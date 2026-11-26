@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import {
   PlayIcon, SettingsIcon, SunIcon, LangIcon, FilePlusIcon, DownloadIcon,
-  BroomIcon, HomeIcon, KeyboardIcon, SidebarIcon, PanelRightIcon, FileIcon, CommandIcon, UploadIcon, ChartIcon,
+  BroomIcon, HomeIcon, KeyboardIcon, SidebarIcon, PanelRightIcon, FileIcon, CommandIcon, UploadIcon, ChartIcon, AlertIcon,
 } from './Icons.jsx';
 
 export default function CommandPalette({ mode }) {
@@ -42,6 +42,10 @@ export default function CommandPalette({ mode }) {
       { id: 'upload', label: t('upload'), Icon: UploadIcon, run: () => { const input = document.createElement('input'); input.type = 'file'; input.multiple = true; input.onchange = async () => { if (input.files.length) await s.uploadFiles('', [...input.files]); await s.refreshTree(); }; input.click(); } },
       { id: 'home', label: t('cmdGoHome'), Icon: HomeIcon, run: () => s.goHome() },
       { id: 'settings', label: t('cmdSettings'), Icon: SettingsIcon, run: () => s.openModal('settings') },
+      { id: 'help', label: s.tr('帮助中心', 'Help Center'), Icon: KeyboardIcon, run: () => setTimeout(() => s.openHelp('quickstart'), 0) },
+      { id: 'help-diagnose', label: s.tr('帮助：看懂并修复报错', 'Help: understand and fix errors'), Icon: AlertIcon, run: () => setTimeout(() => s.openHelp('diagnostics'), 0) },
+      { id: 'help-errors', label: s.tr('帮助：常见报错速查', 'Help: common errors'), Icon: AlertIcon, run: () => setTimeout(() => s.openHelp('common-errors'), 0) },
+      { id: 'help-faq', label: s.tr('帮助：常见问题', 'Help: FAQ'), Icon: KeyboardIcon, run: () => setTimeout(() => s.openHelp('faq'), 0) },
       { id: 'stats', label: t('cmdStats'), Icon: ChartIcon, run: () => s.openModal('stats') },
       { id: 'shortcuts', label: t('cmdShortcuts'), Icon: KeyboardIcon, run: () => setTimeout(() => s.openModal('shortcuts'), 0) },
     ];

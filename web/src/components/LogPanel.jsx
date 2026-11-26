@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { lintText, compileHint } from '../lib/diagnostics.js';
 const BOX_ONLY = new Set(['overfull', 'underfull', 'rerun', 'hyperref-token', 'hyperref-dest', 'undefined-summary']);
 import { AlertIcon, WarnIcon, InfoIcon, CloseIcon, TerminalIcon, SparklesIcon, LightbulbIcon } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 /**
  * Problems panel: compile errors/warnings together with the rule checker's
@@ -65,6 +66,7 @@ export default function LogPanel() {
             {result.engine ? `${result.engine} · ` : ''}{(result.elapsed / 1000).toFixed(1)}s
           </span>
         )}
+        <HelpButton context="diagnostics" size={13} />
         <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => useStore.getState().setLayout({ logOpen: false })}>
           <CloseIcon width={12} height={12} />
         </button>

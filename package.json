@@ -1,6 +1,6 @@
 {
   "name": "csleaf",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "CSleaf — a beautiful, local-first, Overleaf-like LaTeX editor for paper writing. Zero Docker, zero cloud, runs on your own machine.",
   "license": "MIT",
   "author": "Jensen-Yao",
@@ -28,7 +28,8 @@
     "dev:web": "npm run dev --prefix web",
     "build": "npm run build --prefix web",
     "start": "node server/index.js",
-    "dev": "node server/index.js --dev"
+    "dev": "node server/index.js --dev",
+    "build:manual": "node scripts/build-manual.mjs"
   },
   "dependencies": {
     "adm-zip": "^0.5.16",

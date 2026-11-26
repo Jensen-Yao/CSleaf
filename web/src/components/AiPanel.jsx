@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { pathOfModel } from '../lib/markers.js';
 import { SparklesIcon, CopyIcon, CheckIcon, WrenchIcon, CloseIcon } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 /** AI assistant sidebar tab: explains problems, polishes / translates selections, answers questions. */
 export default function AiPanel() {
@@ -47,9 +48,12 @@ export default function AiPanel() {
           <li>{tr('支持智谱 GLM、DeepSeek、Kimi、通义千问、OpenAI 及本地 Ollama', 'Works with GLM, DeepSeek, Kimi, Qwen, OpenAI or local Ollama')}</li>
           <li>{tr('密钥只保存在你自己的电脑上', 'Your key never leaves this computer')}</li>
         </ul>
-        <button className="btn primary" onClick={() => useStore.getState().openSettings('ai')}>
-          <WrenchIcon width={14} height={14} /> {tr('去设置', 'Open settings')}
-        </button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="btn primary" onClick={() => useStore.getState().openSettings('ai')}>
+            <WrenchIcon width={14} height={14} /> {tr('去设置', 'Open settings')}
+          </button>
+          <HelpButton context="ai" size={13} />
+        </div>
       </div>
     );
   }
@@ -71,7 +75,7 @@ export default function AiPanel() {
       <div className="ai-body" ref={bodyRef}>
         {!task && (
           <div className="ai-hint">
-            <div className="ai-hint-title">{tr('怎么用', 'How to use')}</div>
+            <div className="ai-hint-title">{tr('怎么用', 'How to use')}<span style={{ float: 'right', marginTop: -5 }}><HelpButton context="ai" size={12} /></span></div>
             <div>{tr('在「问题」面板点错误旁的 ✨，或在编辑器里右键 → AI 解读 / 润色 / 翻译。', 'Click ✨ next to a problem, or right-click in the editor → AI explain / polish / translate.')}</div>
           </div>
         )}

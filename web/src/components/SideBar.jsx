@@ -8,6 +8,7 @@ import {
   FileIcon, FolderIcon, ChevronIcon, FilePlusIcon, FolderPlusIcon, UploadIcon,
   ListIcon, BibIcon, TrashIcon, EditIcon, DownloadIcon, CloseIcon, HistoryIcon, SparklesIcon, LinkIcon,
 } from './Icons.jsx';
+import HelpButton from './HelpButton.jsx';
 
 export default function SideBar() {
   const tab = useStore(s => s.sidebarTab);
@@ -31,6 +32,7 @@ export default function SideBar() {
             <Icon width={14} height={14} /> {tab === id && <span className="sidebar-tab-label">{label}</span>}
           </button>
         ))}
+        <HelpButton context={HELP_FOR_TAB[tab] || 'interface'} size={13} className="sidebar-help" />
         <button className="icon-btn sidebar-max" title={maximized ? tr('还原', 'Restore') : tr('最大化侧栏', 'Maximize sidebar')}
           onClick={() => useStore.getState().toggleMaximize('sidebar')}>
           {maximized ? <CloseIcon width={12} height={12} /> : <span style={{ fontSize: 11 }}>⤢</span>}
@@ -46,6 +48,8 @@ export default function SideBar() {
     </>
   );
 }
+
+const HELP_FOR_TAB = { files: 'files', outline: 'write-basic', bib: 'bibliography', history: 'history', ai: 'ai' };
 
 /* ================= file tree ================= */
 const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
