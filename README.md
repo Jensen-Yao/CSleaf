@@ -1,26 +1,54 @@
 <div align="center">
 
-<img src="web/public/leaf.svg" width="84" alt="CSleaf logo"/>
+<img src="docs/assets/banner.png" width="880" alt="CSleaf — 写论文，不必上云。本地优先的 Overleaf 风格 LaTeX 编辑器：报错精确到命令并附中文解释，只在需要时编译"/>
 
-# CSleaf
+**本地优先的 Overleaf 风格 LaTeX 编辑器** &nbsp;·&nbsp; A local-first, Overleaf-style LaTeX editor
 
-**本地优先的 Overleaf 风格 LaTeX 编辑器 · A local-first, Overleaf-style LaTeX editor**
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.4.0-34d399.svg)](https://github.com/Jensen-Yao/CSleaf/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/文档-用户手册-7dd3fc.svg)](docs/manual/index.md)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2d3946)](#-快速开始-quick-start)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-34d399.svg)](#-贡献-contributing)
 
-*无需 Docker · 无需联网 · 数据完全留在本机*
-*No Docker · No cloud · Your papers never leave your machine*
+*无需 Docker · 无需联网 · 数据完全留在本机* &nbsp;·&nbsp; *No Docker · No cloud · Your papers never leave your machine*
 
-[功能特性](#-功能特性-features) · [界面预览](#-界面预览-screenshots) · [快速开始](#-快速开始-quick-start) · [使用文档](#-使用文档-help--docs) · [快捷键](#️-快捷键-shortcuts) · [在线预览页](https://jensen-yao.github.io/CSleaf/)
-
-<img src="screenshots/editor.png" width="920" alt="CSleaf editor with squiggles pinpointing LaTeX errors and a Chinese problems panel"/>
+[在线试试](https://jensen-yao.github.io/CSleaf/#demo) · [主页](https://jensen-yao.github.io/CSleaf/) · [功能特性](#-功能特性-features) · [界面预览](#-界面预览-screenshots) · [快速开始](#-快速开始-quick-start) · [使用文档](#-使用文档-help--docs) · [快捷键](#️-快捷键-shortcuts)
 
 </div>
+
+## 🎬 30 秒看它在做什么
+
+敲错一个命令，CSleaf 用波浪线精确框住它，悬停能看到中文解释，点行首的灯泡一键修好，再编译一次引用就恢复了：
+
+<img src="docs/assets/demo.gif" width="880" alt="CSleaf 演示动画：\citep 被敲成 \citepp，波浪线框住出错的命令，悬停显示中文解释，一键修复后重新编译，引用从 [?] 恢复为 [3]" />
+
+> **想自己动手？** [在线交互演示](https://jensen-yao.github.io/CSleaf/#demo)无需安装，五章带你走一遍：写作与自动编译、看懂报错并修复、源码 ⇄ PDF 跳转、局域网协作、版本历史。每一章都可以自己点。
+>
+> <a href="https://jensen-yao.github.io/CSleaf/#demo"><img src="https://img.shields.io/badge/▶_在线交互演示-无需安装-34d399.svg" alt="在线交互演示"/></a>
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**看得懂的错误**<br>
+不是「第 55 行有问题」，而是正好框住出错的那个命令，用中文告诉你原因和改法。灯泡一点，常见错误当场修好。
+
+</td>
+<td width="33%" valign="top">
+
+**只在需要时编译**<br>
+源文件没变就直接跳过，改一个字大多只跑一轮。轮数与 latexmk 相同，省掉的是它启动的那零点几秒。
+
+</td>
+<td width="33%" valign="top">
+
+**数据留在本机**<br>
+没有账号，没有遥测，没有上传。不开启协作时服务只监听 127.0.0.1；AI 密钥只存在你电脑上的一个文件里。
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -86,36 +114,40 @@
 
 ## 🖼️ 界面预览 Screenshots
 
-| 诊断：波浪线 + 中文解释 | AI 解读与一键修复 |
+| 诊断：波浪线精确到命令，悬停显示中文解释 | 问题面板：编译错误、规则检查与一键修复 |
 |---|---|
-| <img src="screenshots/diagnostics.png" alt="diagnostics"/> | <img src="screenshots/ai.png" alt="AI explanation"/> |
+| <img src="screenshots/diagnostics.png" alt="波浪线精确框出拼错的命令，悬停卡片显示中文解释"/> | <img src="screenshots/editor.png" alt="问题面板列出错误与规则检查结果，附中文解释"/> |
 
-| 局域网实时协作 | 分享链接与二维码 |
+| 版本对比：增删一目了然，一键恢复 | 分享面板：可编辑 / 仅查看，令牌随时收回 |
 |---|---|
-| <img src="screenshots/collab.png" alt="collaboration"/> | <img src="screenshots/share.png" alt="share panel"/> |
+| <img src="screenshots/history.png" alt="两个版本并排对比"/> | <img src="screenshots/share-closed.png" alt="分享面板：权限选择与安全说明"/> |
 
-| 版本对比 | Markdown 预览 · 全项目搜索 |
+| Markdown 预览：公式、表格、代码 | 全项目搜索：正则 / 大小写 / 全词 |
 |---|---|
-| <img src="screenshots/history.png" alt="version diff"/> | <img src="screenshots/search.png" alt="search"/> |
-
-| 帮助中心（`F1`，可搜索） | 首次使用的上手清单 |
-|---|---|
-| <img src="screenshots/help.png" alt="help center"/> | <img src="screenshots/onboarding.png" alt="onboarding checklist"/> |
+| <img src="screenshots/preview.png" alt="Markdown 预览"/> | <img src="screenshots/search.png" alt="全项目搜索"/> |
 
 <details>
-<summary>更多截图</summary>
+<summary>更多截图：AI 解读、帮助中心、模板库、主题</summary>
 
-| 帮助中心 · 搜索 | Help Center (English) |
+| AI 解读编译错误 | 帮助中心（<code>F1</code>，可搜索） |
 |---|---|
-| <img src="screenshots/help-search.png" alt="help search"/> | <img src="screenshots/help-en.png" alt="help center in English"/> |
+| <img src="screenshots/ai.png" alt="AI 解读编译错误并给出修复"/> | <img src="screenshots/help.png" alt="帮助中心"/> |
 
-| 模板库 | 加入协作 |
+| 首次使用的上手清单 | 模板库：19 套，全部真机编译预览 |
 |---|---|
-| <img src="screenshots/templates.png" alt="templates"/> | <img src="screenshots/join.png" alt="join"/> |
+| <img src="screenshots/onboarding.png" alt="上手清单"/> | <img src="screenshots/templates.png" alt="模板库"/> |
 
 | 浅色主题 | 首页 |
 |---|---|
-| <img src="screenshots/light.png" alt="light theme"/> | <img src="screenshots/home.png" alt="home"/> |
+| <img src="screenshots/light.png" alt="浅色主题"/> | <img src="screenshots/home.png" alt="首页"/> |
+
+| 帮助中心 · 搜索 | Help Center (English) |
+|---|---|
+| <img src="screenshots/help-search.png" alt="帮助搜索"/> | <img src="screenshots/help-en.png" alt="Help Center in English"/> |
+
+| 加入协作 |  |
+|---|---|
+| <img src="screenshots/join.png" alt="加入协作"/> |  |
 
 </details>
 

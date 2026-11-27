@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSleaf 交互演示 — 写作 · 诊断 · 协作</title>
+<meta name="description" content="CSleaf 的交互式操作演示：写作与自动编译、看懂报错并一键修复、源码与 PDF 双向跳转、局域网协作、版本历史。">
+<link rel="icon" type="image/svg+xml" href="assets/leaf.svg">
+<link rel="stylesheet" href="assets/demo.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Lucide icons, ISC licence -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></symbol>
+    <symbol id="i-bug" viewBox="0 0 24 24"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.8 3.8-3.9 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></symbol>
+    <symbol id="i-jump" viewBox="0 0 24 24"><path d="M11 19H4v-7"/><path d="m4 19 7.636-7.636a2 2 0 0 1 1.414-.586H20"/><path d="m15 7 5 5-5 5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 0 4 2 5 5 0 0 0 4-2z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5-5 5 5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5-5 5 5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 26a4 4 0 0 0 4 4h16a4 4 0 0 0 4-4V10a4 4 0 0 0-4-4h-7.9a2 2 0 0 1-1.69-.9L13.6 3.9A2 2 0 0 0 11.93 3H8a4 4 0 0 0-4 4z" transform="translate(-2 -5)"/><path d="M12 14V3"/><path d="m7 8 5-5 5 5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-8.94 8.94L6.9 14.27a6 6 0 0 1 8.94-8.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18.5 12.5V7a1.5 1.5 0 0 0-3 0v5"/><path d="M15.5 12V5.5a1.5 1.5 0 0 0-3 0V12"/><path d="M12.5 11.5V4a1.5 1.5 0 0 0-3 0v8.5"/><path d="M9.5 12.5 7.6 10.2a1.6 1.6 0 0 0-2.5 2c1 1.4 2.4 3.6 3.4 5A7 7 0 0 0 14.4 21H16a6 6 0 0 0 6-6V7a1.5 1.5 0 0 0-3 0"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M21 21H3"/><path d="M3 3h18"/><path d="M12 3v7"/><path d="m9 7 3 3 3-3"/><path d="M12 21v-7"/><path d="m9 17 3-3 3 3"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="index.html"><img src="assets/leaf.svg" alt=""><span>CS<b>leaf</b></span></a>
+    <span class="sim">交互演示</span>
+    <nav class="tabs" id="tabs" aria-label="演示章节"></nav>
+    <div class="ctrl">
+      <button class="ib" id="b-prev" title="上一步" aria-label="上一步"><svg class="i"><use href="#i-prev"/></svg></button>
+      <button class="ib play" id="b-play" title="暂停 / 继续（空格）" aria-label="暂停"><svg class="i" id="b-play-ico"><use href="#i-pause"/></svg><span id="b-play-txt">暂停</span></button>
+      <button class="ib" id="b-next" title="下一步" aria-label="下一步"><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="ib" id="b-replay" title="重播本章" aria-label="重播本章"><svg class="i"><use href="#i-replay"/></svg></button>
+      <label class="switch" title="关闭后，标出的操作要你自己点"><input type="checkbox" id="auto" checked><span class="knob"></span><span class="lbl">自动演示</span></label>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <div class="lead">
+    <div>
+      <div class="kicker">Interactive walkthrough</div>
+      <h1>五分钟，把 CSleaf 的日常走一遍</h1>
+      <p>写一句、编译一次；看懂一条报错并一键修好；在源码和 PDF 之间来回跳转；和同局域网的同伴一起写；改坏了就恢复。每一章都可以自己动手点。</p>
+    </div>
+    <a class="back" href="https://github.com/Jensen-Yao/CSleaf">在 GitHub 上查看 ↗</a>
+  </div>
+
+  <div class="stage-wrap" id="wrap">
+    <div class="stage-holder" id="holder">
+      <div class="stage" id="stage" role="img" aria-label="CSleaf 界面模拟：左侧文件树，中间编辑器，右侧 PDF 预览，下方问题面板与状态栏">
+
+        <div class="appbar">
+          <span class="lg"><img src="assets/leaf.svg" alt=""><span>CS<b>leaf</b></span></span>
+          <span class="sep"></span>
+          <span class="pj">LeafNet — Demo Paper<span>/ main.tex</span></span>
+          <span class="badge" id="share-badge" hidden>协作中</span>
+          <span class="sp"></span>
+          <span class="avatars"><i class="guest" id="guest-av" style="background:#f9a8d4">Z</i></span>
+          <button class="abtn" id="b-share"><svg class="i"><use href="#i-share"/></svg>协作</button>
+          <button class="abtn">main.tex <svg class="i chev"><use href="#i-chev"/></svg></button>
+          <button class="abtn">latexmk <span class="dim">· pdflatex</span> <svg class="i chev"><use href="#i-chev"/></svg></button>
+          <span class="split">
+            <button class="go" id="b-compile"><svg class="i" id="c-ico"><use href="#i-play"/></svg><span id="c-txt">编译</span></button>
+            <button class="caret" aria-label="编译选项"><svg class="i"><use href="#i-chev"/></svg></button>
+          </span>
+          <span class="aicon" title="搜索"><svg class="i"><use href="#i-search"/></svg></span>
+          <span class="aicon" title="设置"><svg class="i"><use href="#i-gear"/></svg></span>
+        </div>
+
+        <div class="appbody">
+          <aside class="side">
+            <div class="side-tabs" id="side-tabs">
+              <button data-tab="files" class="on" title="文件"><svg class="i"><use href="#i-folder"/></svg></button>
+              <button data-tab="outline" title="大纲"><svg class="i"><use href="#i-list"/></svg></button>
+              <button data-tab="bib" title="文献"><svg class="i"><use href="#i-book"/></svg></button>
+              <button data-tab="history" title="版本历史" aria-label="版本历史"><svg class="i"><use href="#i-history"/></svg></button>
+              <button data-tab="ai" title="AI 助手"><svg class="i"><use href="#i-spark"/></svg></button>
+            </div>
+            <div class="side-tools"><span title="新建文件"><svg class="i"><use href="#i-file"/></svg></span><span title="上传"><svg class="i"><use href="#i-upload"/></svg></span><span title="刷新"><svg class="i"><use href="#i-refresh"/></svg></span></div>
+            <div class="side-body">
+              <div id="pane-files">
+                <div class="tree-row on" id="tree-main"><svg class="i"><use href="#i-file"/></svg>main.tex<span class="dirty"></span></div>
+                <div class="tree-row"><svg class="i"><use href="#i-file"/></svg>notes.md</div>
+                <div class="tree-row"><svg class="i"><use href="#i-folder"/></svg>figures</div>
+                <div class="hint-box">把文件拖到编辑器里，可快速插入图片引用</div>
+              </div>
+              <div id="pane-history" hidden></div>
+            </div>
+          </aside>
+
+          <section class="ed">
+            <div class="tabsbar">
+              <div class="ftab on" id="ftab"><svg class="i"><use href="#i-file"/></svg>main.tex<span class="d"></span></div>
+              <span class="sp"></span>
+              <span class="issues" id="issues" title="问题">0</span>
+            </div>
+            <div class="code" id="code" tabindex="0" spellcheck="false" aria-label="源码编辑器"></div>
+            <div class="diff" id="diff" hidden aria-label="版本对比"></div>
+            <div class="keys" id="keys"></div>
+          </section>
+
+          <section class="pdf">
+            <div class="pdf-bar"><b>main.pdf</b><span class="pages">2 页</span><span class="pg"><span class="box" id="pg">1</span><span>/ 2</span><span class="zoom">40%</span></span></div>
+            <div class="pdf-body">
+              <div class="thumbs" aria-hidden="true">
+                <div class="thumb on"><i class="t" style="top:15px;left:12px;right:12px"></i><i style="top:28px"></i><i style="top:34px"></i><i style="top:40px"></i><i style="top:52px"></i><i style="top:58px"></i><i style="top:64px"></i><i style="top:76px"></i></div>
+                <div class="thumb"><i class="h" style="top:14px;width:60%;left:7px"></i><i style="top:26px"></i><i style="top:32px"></i><i style="top:50px"></i><i style="top:56px"></i><i style="top:70px"></i></div>
+              </div>
+              <div class="pv" id="pv"><div class="paper" id="paper"></div></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="problems" id="problems">
+          <div class="pr-bar"><span class="t">问题 <i id="p-count">0</i></span><span class="f"><b>全部</b><span>错误</span><span>警告</span></span><span class="e">pdflatex · <b id="p-time">—</b></span></div>
+          <div class="pr-list" id="pr-list"></div>
+        </div>
+
+        <div class="status">
+          <span class="ok">● TeX Live</span><span>pdflatex</span><span>latexmk · main.tex</span>
+          <span class="sp"></span>
+          <span class="pulse" id="st-collab" hidden>● 协作者正在编译…</span>
+          <span class="ct" id="st-time" title="编译耗时 1.2s">1.2s</span>
+          <span id="st-issues"><span class="ok">✓</span></span>
+          <span>⟳ ON</span><span>Ln <span id="st-ln">22</span></span><span>字数 <span id="st-words">412</span></span>
+        </div>
+
+        <div class="toasts" id="toasts"></div>
+
+        <div class="share" id="share" role="dialog" aria-label="局域网协作">
+          <h4>局域网协作</h4>
+          <p>同一局域网的同伴用浏览器打开链接即可加入。</p>
+          <div class="row">
+            <svg class="qr" id="qr" viewBox="0 0 29 29" aria-hidden="true"></svg>
+            <div class="url"><code>http://192.168.1.8:4513/#/s/7f3a…</code><button class="cp" id="b-copy"><svg class="i"><use href="#i-copy"/></svg>复制链接</button></div>
+          </div>
+          <div class="seg" id="perm"><button class="on" data-p="edit"><i>✎</i>可编辑</button><button class="ro" data-p="view"><i>◉</i>仅查看</button></div>
+          <div class="foot">访客只能访问这一个项目；AI 密钥、项目列表与设置对他们不可见。不开启协作时，服务只在本机可达。</div>
+        </div>
+
+        <div class="ghost" id="ghost"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 2.5 19.5 11l-6.8 1.7-3.4 6.3z" fill="#fff" stroke="#0b0f14" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+        <div class="ripple" id="ripple"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="caption">
+    <div>
+      <div class="step" id="cap-step"></div>
+      <h2 id="cap-title"></h2>
+      <p id="cap-text"></p>
+      <div class="try" id="try"><svg class="i"><use href="#i-hand"/></svg><span id="try-txt"></span></div>
+    </div>
+    <div class="dots" id="dots" aria-label="步骤"></div>
+  </div>
+
+  <p class="fine">
+    <span>这是对界面的模拟：编译、诊断与协作的行为与真实产品一致，但不连接任何服务。</span>
+    <a href="index.html">← 返回主页</a>
+    <a href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/index.md">用户手册</a>
+    <a href="https://github.com/Jensen-Yao/CSleaf#-快速开始-quick-start">安装与启动</a>
+  </p>
+</main>
+
+<script src="assets/demo.js"></script>
+</body>
+</html>

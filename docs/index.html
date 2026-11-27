@@ -3,228 +3,195 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>CSleaf — 本地优先的 Overleaf 风格 LaTeX 编辑器 · 错误精确定位 · AI 排错 · 局域网协作</title>
-<meta name="description" content="CSleaf：在本机获得 Overleaf 级别的 LaTeX 论文写作体验。错误精确到出错的命令并附中文解释与一键修复，可接入 AI 深度分析，支持局域网实时协作、Markdown / Word 预览、版本历史。无需 Docker、无需联网。" />
+<title>CSleaf — 本地优先的 LaTeX 编辑器 · 错误精确定位 · 只在需要时编译 · 局域网协作</title>
+<meta name="description" content="CSleaf：在本机获得 Overleaf 级别的 LaTeX 论文写作体验。错误精确到出错的命令并附中文解释与一键修复，源文件没变就不编译，可接入 AI 深度分析，支持局域网实时协作、Markdown / Word 预览、版本历史。无需 Docker、无需联网。" />
+<meta name="theme-color" content="#08090a"/>
+<meta property="og:title" content="CSleaf — 本地优先的 LaTeX 编辑器"/>
+<meta property="og:description" content="Overleaf 风格的 LaTeX 编辑器，运行在你自己的电脑上。错误精确到命令，中文解释，一键修复；只在需要时编译。"/>
+<meta property="og:image" content="https://jensen-yao.github.io/CSleaf/assets/banner.png"/>
 <link rel="icon" type="image/svg+xml" href="assets/leaf.svg"/>
-<style>
-  :root{
-    --bg:#0b0f14; --bg1:#10151b; --bg2:#151c24; --border:#212b36; --border2:#2d3946;
-    --text:#e9eef4; --text1:#b7c2ce; --text2:#7d8b99;
-    --green:#34d399; --green2:#10b981; --dim:#10b98122;
-    --mono:"JetBrains Mono","Cascadia Code",Consolas,monospace;
-    --pink:#f472b6; --amber:#fbbf24; --blue:#7dd3fc; --violet:#a78bfa;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6;overflow-x:hidden}
-  ::selection{background:#10b98144}
-  a{color:var(--green);text-decoration:none}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-
-  nav{position:sticky;top:0;z-index:50;background:#0b0f14e8;backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
-  nav .wrap{display:flex;align-items:center;gap:12px;height:58px}
-  nav img{width:26px;height:26px;border-radius:7px}
-  nav .brand{font-weight:800;font-size:17px;letter-spacing:.3px;color:var(--text)}
-  nav .brand b{color:var(--green)}
-  nav .links{margin-left:auto;display:flex;gap:22px;font-size:13.5px}
-  nav .links a{color:var(--text1)} nav .links a:hover{color:var(--text)}
-  nav .gh{display:inline-flex;align-items:center;gap:7px;background:var(--bg2);border:1px solid var(--border2);color:var(--text);padding:7px 13px;border-radius:9px;font-size:13px;transition:.16s}
-  nav .gh:hover{border-color:var(--green);color:var(--green)}
-  @media(max-width:720px){nav .links{display:none}}
-
-  .hero{position:relative;overflow:hidden;padding:84px 0 56px;text-align:center;background:
-    radial-gradient(900px 380px at 12% -60px,#10b98126,transparent 62%),
-    radial-gradient(700px 320px at 92% 8%,#a78bfa1a,transparent 65%),
-    var(--bg0, var(--bg));}
-  .hero::after{content:'';position:absolute;inset:0;pointer-events:none;
-    background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:26px 26px;
-    -webkit-mask-image:radial-gradient(700px 360px at 75% 20%,#0001,transparent 75%);
-    mask-image:radial-gradient(700px 360px at 75% 20%,#0001,transparent 75%);opacity:.5}
-  .hero-inner{position:relative;z-index:1}
-  .hero .logo{width:88px;height:88px;border-radius:24px;box-shadow:0 18px 60px #10b98140;animation:float 5s ease-in-out infinite}
-  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
-  .hero h1{font-size:52px;letter-spacing:.5px;margin:22px 0 4px}
-  .hero h1 b{color:var(--green)}
-  .hero .sub{font-size:19px;color:var(--text1);max-width:660px;margin:14px auto 0;line-height:1.6}
-  .hero .sub-en{font-size:13.5px;color:var(--text2);margin-top:6px}
-  .hero .ctas{margin-top:34px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:12px;font-size:14.5px;font-weight:600;transition:.16s;border:1px solid transparent}
-  .btn.primary{background:var(--green);color:#07130e}
-  .btn.primary:hover{background:var(--green2);transform:translateY(-2px);box-shadow:0 10px 30px #10b98144}
-  .btn.ghost{border-color:var(--border2);color:var(--text)}
-  .btn.ghost:hover{border-color:var(--green);color:var(--green)}
-  .hero .badges{margin-top:26px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-  .badge{font-size:11.5px;color:var(--text1);background:var(--bg2);border:1px solid var(--border);border-radius:99px;padding:4px 12px}
-  .badge b{color:var(--green);font-weight:700}
-
-  .shot{margin:0 auto;max-width:1120px;padding:0 24px;position:relative;z-index:1}
-  .frame{border:1px solid var(--border2);border-radius:16px;overflow:hidden;box-shadow:0 30px 90px #00000080;background:var(--bg1)}
-  .frame img{display:block;width:100%;height:auto}
-  .frame .bar{display:flex;gap:6px;padding:11px 14px;background:#0d1218;border-bottom:1px solid var(--border)}
-  .frame .bar i{width:11px;height:11px;border-radius:50%}
-  .frame .bar i:first-child{background:#f8717188}.frame .bar i:nth-child(2){background:#fbbf2488}.frame .bar i:nth-child(3){background:#34d39988}
-  .caption{text-align:center;color:var(--text2);font-size:13px;margin-top:14px}
-
-  section{padding:78px 0}
-  .kicker{color:var(--green);font-weight:700;font-size:12.5px;letter-spacing:2.5px;text-transform:uppercase}
-  h2{font-size:32px;margin:10px 0 14px;letter-spacing:.3px}
-  .lead{color:var(--text1);max-width:700px;font-size:15.5px}
-
-  .split{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:center;margin-top:30px}
-  .split.rev .txt{order:2}
-  @media(max-width:860px){.split{grid-template-columns:1fr}.split.rev .txt{order:0}}
-  .txt h3{font-size:21px;margin-bottom:10px}
-  .txt p{color:var(--text1);font-size:14.5px;margin-bottom:12px}
-  .txt ul{list-style:none;display:flex;flex-direction:column;gap:8px}
-  .txt li{font-size:14px;color:var(--text1);padding-left:22px;position:relative}
-  .txt li::before{content:'✓';position:absolute;left:0;color:var(--green);font-weight:800}
-  .txt code{font-family:var(--mono);font-size:12.5px;background:var(--bg2);border:1px solid var(--border);padding:1px 6px;border-radius:5px;color:var(--blue)}
-  .shot-card{border:1px solid var(--border2);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px #00000066;transition:transform .25s}
-  .shot-card:hover{transform:translateY(-4px)}
-  .shot-card img{display:block;width:100%}
-  .tag{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px;margin-bottom:10px}
-  .tag.red{background:#f8717122;color:#f87171}.tag.violet{background:#a78bfa22;color:var(--violet)}
-  .tag.pink{background:#f472b622;color:var(--pink)}.tag.blue{background:#7dd3fc22;color:var(--blue)}.tag.green{background:#34d39922;color:var(--green)}.tag.amber{background:#fbbf2422;color:var(--amber)}
-
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
-  @media(max-width:860px){.stats{grid-template-columns:1fr 1fr}}
-  @media(max-width:520px){.stats{grid-template-columns:1fr}}
-  .stat{background:var(--bg1);border:1px solid var(--border);border-radius:13px;padding:18px 18px 16px}
-  .stat b{display:block;font-size:27px;letter-spacing:.3px;color:var(--green);font-family:var(--mono);line-height:1.15}
-  .stat span{display:block;margin-top:7px;font-size:12.5px;color:var(--text1);line-height:1.55}
-  .stat-note{margin-top:16px;font-size:12.5px;color:var(--text2);max-width:860px}
-  .stat-note code{font-family:var(--mono);font-size:12px;background:var(--bg2);border:1px solid var(--border);padding:1px 6px;border-radius:5px;color:var(--blue)}
-
-  .gallery{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  @media(max-width:760px){.gallery{grid-template-columns:1fr}}
-  .gallery figure{border:1px solid var(--border);border-radius:13px;overflow:hidden;background:var(--bg1)}
-  .gallery img{width:100%;display:block}
-  .gallery figcaption{padding:11px 15px;font-size:12.5px;color:var(--text2);border-top:1px solid var(--border)}
-
-  .codeblock{background:#0d1218;border:1px solid var(--border2);border-radius:14px;overflow:hidden;margin-top:30px}
-  .codeblock .head{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);color:var(--text2);font-size:12px}
-  .codeblock pre{padding:20px 22px;font-family:var(--mono);font-size:13.5px;line-height:2;overflow-x:auto}
-  .c{color:#6a7a8a}.g{color:#34d399}.y{color:#e0af68}.b{color:#7dd3fc}
-  .copy{background:none;border:1px solid var(--border2);color:var(--text1);border-radius:7px;font-size:11.5px;padding:4px 10px;cursor:pointer;transition:.16s}
-  .copy:hover{color:var(--green);border-color:var(--green)}
-
-  table{width:100%;border-collapse:collapse;margin-top:34px;font-size:14px}
-  th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--border)}
-  th{color:var(--text2);font-size:12px;text-transform:uppercase;letter-spacing:1px}
-  td:first-child{font-weight:600}
-  .yes{color:var(--green)} .no{color:#f87171} .mid{color:#fbbf24}
-  tr:hover td{background:#ffffff05}
-
-  .steps{counter-reset:st;margin-top:34px;display:flex;flex-direction:column;gap:16px}
-  .step{display:flex;gap:16px;background:var(--bg1);border:1px solid var(--border);border-radius:13px;padding:19px 21px}
-  .step::before{counter-increment:st;content:counter(st);flex:none;width:32px;height:32px;border-radius:10px;background:var(--dim);color:var(--green);display:flex;align-items:center;justify-content:center;font-weight:800}
-  .step h4{font-size:14.5px;margin-bottom:3px}
-  .step p{font-size:13px;color:var(--text1)}
-
-  footer{border-top:1px solid var(--border);padding:44px 0 60px;text-align:center;color:var(--text2);font-size:13px}
-  footer .leaf{width:30px;height:30px;border-radius:8px;margin-bottom:14px}
-  footer a{color:var(--text1)} footer a:hover{color:var(--green)}
-  .fade{opacity:0;transform:translateY(22px);transition:all .7s cubic-bezier(.2,.7,.3,1)}
-  .fade.in{opacity:1;transform:none}
-</style>
+<link rel="stylesheet" href="assets/site.css"/>
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Lucide icons, ISC licence -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></symbol>
+    <symbol id="i-bug" viewBox="0 0 24 24"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.8 3.8-3.9 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></symbol>
+    <symbol id="i-jump" viewBox="0 0 24 24"><path d="M11 19H4v-7"/><path d="m4 19 7.636-7.636a2 2 0 0 1 1.414-.586H20"/><path d="m15 7 5 5-5 5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 0 4 2 5 5 0 0 0 4-2z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-8.94 8.94L6.9 14.27a6 6 0 0 1 8.94-8.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5 5"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  </defs>
+</svg>
+
 <nav>
   <div class="wrap">
-    <img src="assets/leaf.svg" alt=""/><span class="brand">CS<b>leaf</b></span>
+    <a class="brand" href="#"><img src="assets/leaf.svg" alt=""/><span>CS<b>leaf</b></span></a>
+    <span class="ver">v1.4</span>
     <div class="links">
-      <a href="#diagnose">诊断</a><a href="#compile">编译</a><a href="#ai">AI</a><a href="#collab">协作</a><a href="#preview">预览</a><a href="#start">快速开始</a><a href="#compare">对比</a><a href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/index.md" target="_blank" style="color:var(--green);font-weight:650">📖 文档</a>
+      <a href="#demo">在线演示</a><a href="#diagnose">诊断</a><a href="#compile">编译</a><a href="#collab">协作</a><a href="#start">快速开始</a><a href="#docs">文档</a>
     </div>
-    <a class="gh" href="https://github.com/Jensen-Yao/CSleaf" target="_blank">
-      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-      GitHub
-    </a>
+    <a class="gh" href="https://github.com/Jensen-Yao/CSleaf" target="_blank" rel="noopener"><svg class="i"><use href="#i-github"/></svg>GitHub</a>
   </div>
 </nav>
 
 <header class="hero">
-  <div class="hero-inner">
-    <img class="logo" src="assets/leaf.svg" alt="CSleaf"/>
-    <h1>CS<b>leaf</b></h1>
-    <p class="sub">在本机获得 Overleaf 级别的 LaTeX 写作体验，<br/>并且让报错<b style="color:var(--green);font-weight:700">精确到出错的那个命令</b></p>
-    <p class="sub-en">A local-first, Overleaf-style LaTeX editor — errors pinpointed to the exact token, with fixes, AI insight and LAN collaboration</p>
-    <div class="ctas">
-      <a class="btn primary" href="https://github.com/Jensen-Yao/CSleaf#-快速开始-quick-start">快速开始 →</a>
-      <a class="btn ghost" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/index.md" target="_blank">📖 用户手册</a>
-      <a class="btn ghost" href="https://github.com/Jensen-Yao/CSleaf" target="_blank">查看源码</a>
+  <div class="wrap">
+    <div class="pill fade"><i>v1.4</i><span>新增：只在需要时编译 · 强制重新编译 · 停止即刻生效</span><a href="https://github.com/Jensen-Yao/CSleaf/releases" target="_blank" rel="noopener">更新说明 →</a></div>
+    <h1 class="fade">写论文，<br>不必<span style="color:var(--green)">上云</span>。</h1>
+    <p class="lead sub fade">本地优先的 <b>Overleaf 风格 LaTeX 编辑器</b>。报错精确到出错的命令，附中文解释和一键修复；源文件没变就不编译；可接入你自己的 AI。一条命令启动，论文永远留在你自己的磁盘上。</p>
+    <div class="ctas fade">
+      <a class="btn primary" href="#demo"><svg class="i"><use href="#i-play"/></svg>在线试试（无需安装）</a>
+      <a class="btn ghost" href="https://github.com/Jensen-Yao/CSleaf" target="_blank" rel="noopener"><svg class="i"><use href="#i-github"/></svg>在 GitHub 上查看</a>
+      <a class="btn ghost" href="#start"><svg class="i"><use href="#i-download"/></svg>两分钟装好</a>
     </div>
-    <div class="badges">
-      <span class="badge"><b>0</b> Docker 容器</span>
-      <span class="badge"><b>0</b> 云依赖 · 离线可用</span>
-      <span class="badge"><b>25+</b> 条实时规则检查</span>
-      <span class="badge"><b>19</b> 内置模板 · 全部真机编译验证</span>
-      <span class="badge"><b>2</b> 行命令启动 · 支持双击启动</span>
+    <div class="badges fade">
+      <span class="badge"><b>0</b> Docker 容器</span><span class="badge"><b>0</b> 云依赖 · 离线可用</span><span class="badge"><b>19</b> 套内置模板 · 全部真机编译验证</span><span class="badge"><b>MIT</b> 开源</span>
     </div>
+    <div class="shot fade"><img src="assets/banner.png" alt="CSleaf 主界面：波浪线精确框出拼错的命令，悬停显示中文解释，右侧 PDF 预览同步更新" width="1760" height="880"/></div>
   </div>
 </header>
 
-<div class="shot fade">
-  <div class="frame">
-    <div class="bar"><i></i><i></i><i></i></div>
-    <img src="assets/editor.png" alt="CSleaf 主界面：波浪线精确定位 LaTeX 错误，问题面板给出中文解释"/>
+<section id="demo">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Try it here</div>
+        <h2>不用安装，先动手玩五分钟</h2>
+        <p class="lead">下面是 CSleaf 界面的可操作模拟。每一章都能自动播放，也可以关掉「自动演示」，按提示自己点。</p>
+      </div>
+    </div>
+    <div class="demo-tabs" id="demo-tabs" role="tablist" aria-label="演示章节">
+      <button data-ch="0" class="on"><svg class="i"><use href="#i-edit"/></svg><span class="t">写作与自动编译</span><span class="n">01</span></button>
+      <button data-ch="1"><svg class="i"><use href="#i-bug"/></svg><span class="t">看懂报错，一键修复</span><span class="n">02</span></button>
+      <button data-ch="2"><svg class="i"><use href="#i-jump"/></svg><span class="t">源码 ⇄ PDF 跳转</span><span class="n">03</span></button>
+      <button data-ch="3"><svg class="i"><use href="#i-users"/></svg><span class="t">局域网实时协作</span><span class="n">04</span></button>
+      <button data-ch="4"><svg class="i"><use href="#i-history"/></svg><span class="t">版本历史</span><span class="n">05</span></button>
+    </div>
+    <div class="demo-shell">
+      <iframe id="demo-frame" src="demo.html?embed=1" title="CSleaf 交互演示" loading="lazy" allow="fullscreen"></iframe>
+    </div>
+    <p class="muted" style="margin-top:14px">演示是对界面的模拟，不连接任何服务；编译、诊断与协作的行为与真实产品一致。屏幕较小时，<a href="demo.html" target="_blank" rel="noopener">在新标签页打开演示 ↗</a> 更清楚，那里还有暂停、上一步 / 下一步的完整控制。</p>
   </div>
-  <p class="caption">波浪线精确到出错的命令 · 中文解释与修复建议 · 实时 PDF 预览 · SyncTeX 双向跳转</p>
-</div>
+</section>
+
+<section id="why" class="alt">
+  <div class="wrap">
+    <div class="kicker fade">Why CSleaf</div>
+    <h2 class="fade" style="margin-top:10px">为「打开就写」而做</h2>
+    <div class="figs fade" style="margin-top:36px">
+      <div class="fig">
+        <span class="tag">Fig 0.1</span>
+        <div class="art">
+          <svg viewBox="0 0 200 150">
+            <rect x="34" y="24" width="132" height="102" rx="6"/><line x1="34" y1="42" x2="166" y2="42"/><line x1="58" y1="42" x2="58" y2="126"/>
+            <line x1="38" y1="33" x2="46" y2="33" class="g"/><circle cx="156" cy="33" r="2"/>
+            <line x1="40" y1="54" x2="52" y2="54"/><line x1="40" y1="62" x2="50" y2="62"/><line x1="40" y1="70" x2="46" y2="70"/>
+            <line x1="66" y1="54" x2="104" y2="54"/><line x1="66" y1="62" x2="96" y2="62"/>
+            <line x1="66" y1="72" x2="154" y2="72"/><path d="M66 76.5q2 2.5 4 0t4 0t4 0t4 0t4 0t4 0" class="g" stroke="var(--red)"/>
+            <line x1="66" y1="84" x2="146" y2="84"/><line x1="66" y1="92" x2="126" y2="92"/><line x1="66" y1="100" x2="138" y2="100"/>
+            <circle cx="49" cy="74" r="2.5" class="g"/>
+            <path d="M150 112l6 6 10-12" class="g"/>
+          </svg>
+        </div>
+        <h3>看得懂的错误</h3>
+        <p>不是「第 55 行有问题」，而是正好框住出错的那个命令，并用中文告诉你原因和改法。灯泡一点，常见的错误当场修好。</p>
+      </div>
+      <div class="fig">
+        <span class="tag">Fig 0.2</span>
+        <div class="art">
+          <svg viewBox="0 0 200 150">
+            <path d="M100 14 150 40v50l-50 26-50-26V40z"/><path d="M100 14v102"/><path d="M50 40l50 26 50-26"/>
+            <path d="M100 40 125 53v25l-25 13-25-13V53z" class="g"/><path d="M100 40v51"/><path d="M75 53l25 13 25-13" class="g"/>
+            <path d="M162 70c0 30-20 48-44 56" stroke-dasharray="3 4"/><path d="M120 124l-4 3 5 1" />
+          </svg>
+        </div>
+        <h3>只在需要时编译</h3>
+        <p>源文件没变就直接跳过，改一个字大多只跑一轮。引擎轮数与 latexmk 相同，省掉的是它启动的那零点几秒。</p>
+      </div>
+      <div class="fig">
+        <span class="tag">Fig 0.3</span>
+        <div class="art">
+          <svg viewBox="0 0 200 150">
+            <path d="M100 18 156 38v40c0 30-24 48-56 58-32-10-56-28-56-58V38z"/>
+            <path d="M78 78l14 14 30-30" class="g"/>
+            <rect x="18" y="112" width="44" height="28" rx="4"/><line x1="26" y1="122" x2="54" y2="122"/><line x1="26" y1="130" x2="44" y2="130"/>
+            <rect x="138" y="112" width="44" height="28" rx="4"/><circle cx="150" cy="126" r="4" class="g"/><line x1="160" y1="122" x2="176" y2="122"/><line x1="160" y1="130" x2="170" y2="130"/>
+          </svg>
+        </div>
+        <h3>数据留在本机</h3>
+        <p>没有账号，没有遥测，没有上传。不开启协作时服务只监听 127.0.0.1；AI 密钥只存在你电脑上的一个文件里。</p>
+      </div>
+    </div>
+  </div>
+</section>
 
 <section id="diagnose">
   <div class="wrap">
-    <div class="kicker fade">Diagnostics</div>
-    <h2 class="fade">报错不再是一行看不懂的英文</h2>
-    <p class="lead fade">CSleaf 把 TeX 日志与你的源码逐字比对，找出到底是哪个命令出了问题，并用中文告诉你原因和改法。</p>
-    <div class="split">
-      <div class="txt fade">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Diagnostics</div>
+        <h2>报错不再是一行看不懂的英文</h2>
+      </div>
+    </div>
+    <div class="feature">
+      <div class="txt">
         <span class="tag red">精确到命令</span>
-        <h3>波浪线框住的正是出错的地方</h3>
-        <p>未定义的命令、表格里多出来的 <code>&amp;</code>、拼错的 <code>\ref{…}</code>、找不到的宏包——每个错误都定位到具体的那个标记，而不是笼统的「第 55 行」。</p>
+        <h3>波浪线框住的，正是出错的地方</h3>
+        <p class="muted">未定义的命令、表格里多出来的 <code>&amp;</code>、拼错的 <code>\ref{…}</code>、找不到的宏包——每个错误都定位到具体的那个标记，而不是笼统的一行。</p>
         <ul>
-          <li>悬停即见中文解释：原因、怎么改</li>
+          <li>悬停即见中文解释：原因、怎么改、来自编译还是规则检查</li>
           <li>行首灯泡提供一键修复：补全环境、加 <code>~</code>、添加宏包、中文文档切换 xelatex</li>
           <li>问题面板汇总编译错误、警告与规则检查，可筛选、点击直达</li>
         </ul>
       </div>
-      <div class="shot-card fade"><img src="assets/diagnostics.png" alt="诊断面板"/></div>
+      <div class="shot-card"><img src="assets/diagnostics.png" alt="波浪线精确框出拼错的 \citepp，悬停卡片给出中文解释" loading="lazy"/></div>
     </div>
-    <div class="split rev">
-      <div class="txt fade">
+    <div class="feature rev">
+      <div class="txt">
         <span class="tag green">实时规则检查</span>
         <h3>不用编译就能发现的问题</h3>
-        <p>保存即检查，25+ 条为论文写作总结的规则，每条都有中文说明：</p>
+        <p class="muted">保存即检查，25+ 条为论文写作总结的规则，每条都有中文说明：</p>
         <ul>
           <li>环境不配对、<code>$</code> 与大括号未闭合</li>
-          <li>引用了不存在的标签或文献条目</li>
-          <li>表格列数与列格式定义不符</li>
-          <li><code>\label</code> 写在 <code>\caption</code> 之前</li>
-          <li>用了命令却没载入对应宏包；中文文档却用 pdflatex</li>
-          <li>图片、被 <code>\input</code> 的文件不存在或用了绝对路径</li>
+          <li>引用了不存在的标签或文献条目；<code>\label</code> 写在 <code>\caption</code> 之前</li>
+          <li>表格列数与列格式不符；用了命令却没载入对应宏包</li>
+          <li>中文文档却用 pdflatex；图片或被 <code>\input</code> 的文件不存在</li>
         </ul>
       </div>
-      <div class="shot-card fade"><img src="assets/editor.png" alt="规则检查"/></div>
+      <div class="shot-card"><img src="assets/editor.png" alt="问题面板列出编译错误与规则检查结果，并附中文解释" loading="lazy"/></div>
     </div>
-    <div class="stats" id="compile">
-      <div class="stat fade"><b>1.4×</b><span>修改后重新编译的提速（中位，对比 latexmk；只改错字可达 1.8 倍）</span></div>
-      <div class="stat fade"><b>1 ms</b><span>源文件没变：直接跳过，状态栏显示「已是最新」</span></div>
-      <div class="stat fade"><b>1 轮</b><span>大多数修改只需一轮；交叉引用、目录或文献变了才多跑</span></div>
-      <div class="stat fade"><b>0</b><span>编译中丢掉的修改——新的编译请求自动排队</span></div>
-    </div>
-    <p class="stat-note fade">CSleaf 直接调用 TeX 引擎，按 latexmk 同样的依据决定要不要再跑一轮、要不要运行 BibTeX / biber / makeindex，省掉的是启动 latexmk 本身的约 0.7 秒。19 个内置模板的页数与 latexmk 逐一核对一致；<code>Ctrl+Shift+Enter</code> 随时强制重新编译。</p>
   </div>
 </section>
 
-<section id="ai" style="background:var(--bg1);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+<section id="ai" class="alt">
   <div class="wrap">
-    <div class="kicker fade">AI Assistant</div>
-    <h2 class="fade">接你自己的 AI，排错与润色一句话搞定</h2>
-    <div class="split">
-      <div class="txt fade">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">AI Assistant</div>
+        <h2>接你自己的 AI，排错与润色一句话搞定</h2>
+      </div>
+    </div>
+    <div class="feature">
+      <div class="txt">
         <span class="tag violet">一键解读</span>
         <h3>每个错误旁边都有一个 ✨</h3>
-        <p>AI 给出「原因 / 解决方法 / 修改建议」；能确定时还会附上可直接应用的修复。</p>
+        <p class="muted">AI 给出「原因 / 解决方法 / 修改建议」；能确定时还会附上可直接应用的修复。</p>
         <ul>
           <li>选中文字右键：润色学术英语、翻译、解释这段 LaTeX</li>
           <li>结合当前文件自由提问，结果可一键替换选区</li>
@@ -232,18 +199,42 @@
           <li>API Key 只保存在你电脑上，浏览器拿不到；编译与检查完全离线</li>
         </ul>
       </div>
-      <div class="shot-card fade"><img src="assets/ai.png" alt="AI 解读编译错误"/></div>
+      <div class="shot-card"><img src="assets/ai.png" alt="AI 解读编译错误并给出修复建议" loading="lazy"/></div>
     </div>
   </div>
 </section>
 
-<section id="collab">
+<section id="compile">
   <div class="wrap">
-    <div class="kicker fade">LAN Collaboration</div>
-    <h2 class="fade">和合作者在同一篇论文上实时同写</h2>
-    <p class="lead fade">把链接发给同一局域网的同伴，对方用浏览器打开即可加入——看到彼此带姓名的彩色光标，同时编辑互不覆盖，共享编译结果。</p>
-    <div class="split rev">
-      <div class="txt fade">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Compile</div>
+        <h2>编译快，而且只在需要时编译</h2>
+        <p class="lead">CSleaf 直接调用 TeX 引擎，按 latexmk 同样的依据决定要不要再跑一轮、要不要运行 BibTeX / biber / makeindex——省掉的是启动 latexmk 本身的约 0.7 秒。</p>
+      </div>
+    </div>
+    <img class="fade" src="assets/demo.gif" alt="动画演示：敲错命令后被波浪线框住，悬停查看解释，一键修复，重新编译后引用恢复" width="880" height="509" loading="lazy" style="display:block;width:100%;max-width:920px;margin:0 auto;border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #00000080"/>
+    <div class="stats fade">
+      <div class="stat"><b>1.4×</b><span>修改后重新编译的提速（中位，对比 latexmk；只改错字可达 1.8 倍）</span></div>
+      <div class="stat"><b>1 ms</b><span>源文件没变：直接跳过，状态栏显示「已是最新」</span></div>
+      <div class="stat"><b>1 轮</b><span>大多数修改只需一轮；交叉引用、目录或文献变了才多跑</span></div>
+      <div class="stat"><b>0</b><span>编译中丢掉的修改——新的编译请求自动排队</span></div>
+    </div>
+    <p class="stat-note fade">19 个内置模板的页数与 latexmk 逐一核对一致，引擎轮数从不多于 latexmk。<code>Ctrl+Shift+Enter</code> 随时强制重新编译；点「停止」立即生效。数据来自 Windows · TeX Live 2026，机器空闲时跑 5 轮取中位。</p>
+  </div>
+</section>
+
+<section id="collab" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">LAN Collaboration</div>
+        <h2>和合作者在同一篇论文上实时同写</h2>
+        <p class="lead">把链接发给同一局域网的同伴，对方用浏览器打开即可加入——看到彼此带姓名的彩色光标，同时编辑互不覆盖，共享编译结果。</p>
+      </div>
+    </div>
+    <div class="feature">
+      <div class="txt">
         <span class="tag pink">安全可控</span>
         <h3>令牌分享，随时收回</h3>
         <ul>
@@ -253,126 +244,150 @@
           <li>任何一方编译，所有人的 PDF 同步刷新</li>
         </ul>
       </div>
-      <div class="shot-card fade"><img src="assets/share.png" alt="分享面板与二维码"/></div>
+      <div class="shot-card"><img src="assets/share.png" alt="分享面板：输入昵称，选择「可编辑」或「仅查看」，并说明开启后的安全边界" loading="lazy"/></div>
     </div>
-    <div class="shot-card fade" style="margin-top:16px"><img src="assets/collab.png" alt="两人实时协作"/></div>
+    <p class="muted" style="margin-top:26px">想看两个人同时编辑、彼此光标和同步编译的样子？<a href="#demo">上面的在线演示</a>第 4 章就是这一幕。</p>
   </div>
 </section>
 
-<section id="preview" style="background:var(--bg1);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+<section id="more">
   <div class="wrap">
-    <div class="kicker fade">Previews & Productivity</div>
-    <h2 class="fade">论文之外，也能顺手处理</h2>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Previews & Productivity</div>
+        <h2>论文之外，也能顺手处理</h2>
+      </div>
+    </div>
     <div class="gallery">
-      <figure class="fade"><img src="assets/preview.png" alt="Markdown 预览"/><figcaption>📄 Markdown 预览：KaTeX 公式、代码高亮、表格；Word / PPT / Excel 通过本机 LibreOffice 转 PDF 预览</figcaption></figure>
-      <figure class="fade"><img src="assets/history.png" alt="版本对比"/><figcaption>🕰️ 版本历史：每次编译前自动快照，并排对比，一键恢复</figcaption></figure>
-      <figure class="fade"><img src="assets/search.png" alt="全项目搜索"/><figcaption>🔎 全项目搜索：支持正则、区分大小写、全词，点击结果直达</figcaption></figure>
-      <figure class="fade"><img src="assets/templates.png" alt="模板库"/><figcaption>📚 19 套内置模板，每个都有真实编译预览与中文详解；可存为自己的模板</figcaption></figure>
+      <figure class="fade"><img src="assets/preview.png" alt="Markdown 预览" loading="lazy"/><figcaption><b>Markdown 预览</b> — KaTeX 公式、代码高亮、表格；Word / PPT / Excel 通过本机 LibreOffice 转 PDF 预览</figcaption></figure>
+      <figure class="fade"><img src="assets/history.png" alt="版本对比" loading="lazy"/><figcaption><b>版本历史</b> — 每次编译前自动快照，并排对比，一键恢复</figcaption></figure>
+      <figure class="fade"><img src="assets/search.png" alt="全项目搜索" loading="lazy"/><figcaption><b>全项目搜索</b> — 支持正则、区分大小写、全词，点击结果直达</figcaption></figure>
+      <figure class="fade"><img src="assets/templates.png" alt="模板库" loading="lazy"/><figcaption><b>19 套内置模板</b> — 每个都有真实编译预览与中文详解；可存为自己的模板、从 ZIP 导入</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="compare" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Compare</div>
+        <h2>为什么不是它们？</h2>
+      </div>
+    </div>
+    <div class="tbl-wrap fade">
+      <table>
+        <thead><tr><th></th><th class="me">CSleaf</th><th>Overleaf</th><th>Overleaf CE 自部署</th><th>TeXstudio</th><th>VS Code + 插件</th></tr></thead>
+        <tbody>
+          <tr><td>本地运行 · 数据不出机器</td><td class="me yes">✓</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+          <tr><td>无需 Docker / 复杂部署</td><td class="me yes">✓</td><td class="mid">—</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+          <tr><td>现代三栏 Web 界面</td><td class="me yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="mid">需配置</td></tr>
+          <tr><td>错误精确到命令 + 中文解释</td><td class="me yes">✓</td><td class="mid">仅行号</td><td class="mid">仅行号</td><td class="no">✗</td><td class="mid">仅行号</td></tr>
+          <tr><td>一键快速修复</td><td class="me yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="mid">部分</td></tr>
+          <tr><td>源文件没变就不编译</td><td class="me yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>
+          <tr><td>接入自己的 AI 排错 / 润色</td><td class="me yes">✓</td><td class="mid">付费功能</td><td class="no">✗</td><td class="no">✗</td><td class="mid">需插件</td></tr>
+          <tr><td>局域网实时协作</td><td class="me yes">✓</td><td class="mid">云端</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
+          <tr><td>Markdown / Word 预览</td><td class="me yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td></tr>
+          <tr><td>开箱即用（0 配置写作）</td><td class="me yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="mid">—</td><td class="no">✗</td></tr>
+          <tr><td>中文论文 / 模板支持</td><td class="me yes">✓</td><td class="mid">一般</td><td class="mid">一般</td><td class="yes">✓</td><td class="mid">需配置</td></tr>
+          <tr><td>内存占用 &amp; 启动速度</td><td class="me yes">轻 · 秒级</td><td class="mid">取决于网络</td><td class="no">重</td><td class="yes">轻</td><td class="mid">中</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
 
 <section id="start">
   <div class="wrap">
-    <div class="kicker fade">Quick Start</div>
-    <h2 class="fade">两分钟跑起来</h2>
-    <div class="steps">
-      <div class="step fade"><div><h4>安装 TeX 发行版（如果还没有）</h4><p>Windows 推荐 <a href="https://tug.org/texlive/" target="_blank">TeX Live</a>；macOS：<code>brew install --cask mactex-no-gui</code>；Linux：<code>apt install texlive-full</code>。CSleaf 会自动探测，包括 E:\texlive 这类自定义安装位置。可选安装 LibreOffice 以预览 Office 文档。</p></div></div>
-      <div class="step fade"><div><h4>启动 CSleaf</h4><p>需要 Node.js ≥ 18。Windows 也可以直接双击 <code>CSleaf-双击启动.vbs</code>。</p></div></div>
-      <div class="step fade"><div><h4>按需开启 AI 与协作</h4><p>「设置 → AI 助手」填入 API Key；「协作」生成局域网分享链接。两者都是可选的，不开启同样完整可用。</p></div></div>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Quick Start</div>
+        <h2>两分钟跑起来</h2>
+      </div>
     </div>
-    <div class="codeblock fade">
-      <div class="head"><span>Terminal</span><button class="copy" onclick="cp(this)">复制</button></div>
-      <pre><span class="c"># 克隆并启动</span>
-git clone <span class="b">https://github.com/Jensen-Yao/CSleaf.git</span>
-cd CSleaf
-npm run setup      <span class="c"># 安装依赖 + 构建前端</span>
-npm start          <span class="c"># 打开 http://127.0.0.1:4513 🌿</span></pre>
+    <div class="start-grid">
+      <div>
+        <div class="steps">
+          <div class="step"><span class="num">1</span><div><h4>安装 TeX 发行版（如果还没有）</h4><p>Windows 推荐 <a href="https://tug.org/texlive/" target="_blank" rel="noopener">TeX Live</a>；macOS：<code>brew install --cask mactex-no-gui</code>；Linux：<code>apt install texlive-full</code>。CSleaf 会自动探测，包括 <code>E:\texlive</code> 这类自定义安装位置。可选安装 LibreOffice 以预览 Office 文档。</p></div></div>
+          <div class="step"><span class="num">2</span><div><h4>启动 CSleaf</h4><p>需要 Node.js ≥ 18。Windows 也可以直接双击 <code>CSleaf-双击启动.vbs</code>。</p></div></div>
+          <div class="step"><span class="num">3</span><div><h4>按需开启 AI 与协作</h4><p>「设置 → AI 助手」填入 API Key；「协作」生成局域网分享链接。两者都是可选的，不开启同样完整可用。</p></div></div>
+        </div>
+        <p class="muted" style="margin-top:18px">从模板新建项目 → <b style="color:var(--green)">Ctrl+Enter</b> 编译 → 开始写作。你的论文保存在 <code>workspace/</code>，永远属于你。</p>
+      </div>
+      <div class="codeblock">
+        <div class="head"><span>Terminal</span><button class="copy" id="copy">复制</button></div>
+        <pre><span class="c"># 克隆并启动</span>
+<span class="w">git clone</span> <span class="b">https://github.com/Jensen-Yao/CSleaf.git</span>
+<span class="w">cd CSleaf</span>
+<span class="w">npm run setup</span>      <span class="c"># 安装依赖 + 构建前端</span>
+<span class="w">npm start</span>          <span class="c"># 打开 http://127.0.0.1:4513</span></pre>
+      </div>
     </div>
-    <p class="lead fade" style="margin-top:22px">从模板新建项目 → <b style="color:var(--green)">Ctrl+Enter</b> 编译 → 开始写作。你的论文保存在 <code>workspace/</code>，永远属于你。</p>
   </div>
 </section>
 
-<section id="docs">
+<section id="docs" class="alt">
   <div class="wrap">
-    <div class="kicker fade">Help & Docs</div>
-    <h2 class="fade">按 <kbd style="font-size:.8em;padding:3px 9px;border:1px solid var(--border2);border-bottom-width:3px;border-radius:6px;color:var(--green)">F1</kbd>，答案就在手边</h2>
-    <p class="lead fade">CSleaf 自带一套完整的中文使用手册：19 篇图文指南、支持全文搜索，并且知道你正在做什么——问题面板旁的 <b style="color:var(--text)">?</b> 直达排错指南，分享面板旁的直达协作说明。</p>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Help &amp; Docs</div>
+        <h2>按 F1，答案就在手边</h2>
+        <p class="lead">CSleaf 自带一套完整的使用手册：19 篇图文指南、支持全文搜索，中英双语，并且知道你正在做什么——问题面板旁的 <b>?</b> 直达排错指南，分享面板旁的直达协作说明。</p>
+      </div>
+    </div>
     <div class="doc-grid">
-      <a class="doc-card fade" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/quickstart.md" target="_blank">
-        <div class="doc-ico">🚀</div><div class="doc-t">5 分钟上手</div><div class="doc-d">从安装 TeX 到写出第一篇 PDF</div>
-      </a>
-      <a class="doc-card fade" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/common-errors.md" target="_blank">
-        <div class="doc-ico">🔍</div><div class="doc-t">常见报错速查</div><div class="doc-d">最常遇到的 LaTeX 报错与解法</div>
-      </a>
-      <a class="doc-card fade" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/compilers.md" target="_blank">
-        <div class="doc-ico">⚙️</div><div class="doc-t">选择编译器</div><div class="doc-d">latexmk / pdflatex / xelatex 该选哪个</div>
-      </a>
-      <a class="doc-card fade" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/collab.md" target="_blank">
-        <div class="doc-ico">👥</div><div class="doc-t">局域网实时协作</div><div class="doc-d">分享链接、权限与同伴如何加入</div>
-      </a>
-      <a class="doc-card fade" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/troubleshooting.md" target="_blank">
-        <div class="doc-ico">🛠️</div><div class="doc-t">故障排查</div><div class="doc-d">编译、PDF、协作、AI 的检查清单</div>
-      </a>
-      <a class="doc-card fade" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/faq.md" target="_blank">
-        <div class="doc-ico">❓</div><div class="doc-t">常见问题</div><div class="doc-d">数据存在哪、能否离线、如何迁移</div>
-      </a>
+      <a class="doc-card" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/quickstart.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-play"/></svg><div class="doc-t">5 分钟上手</div><div class="doc-d">从安装 TeX 到写出第一篇 PDF</div></a>
+      <a class="doc-card" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/common-errors.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-search"/></svg><div class="doc-t">常见报错速查</div><div class="doc-d">最常遇到的 LaTeX 报错与解法</div></a>
+      <a class="doc-card" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/compilers.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-zap"/></svg><div class="doc-t">选择编译器</div><div class="doc-d">latexmk / pdflatex / xelatex 该选哪个；编译是怎么运行的</div></a>
+      <a class="doc-card" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/diagnostics.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-bug"/></svg><div class="doc-t">看懂并修复报错</div><div class="doc-d">波浪线、中文解释、一键修复、问题面板</div></a>
+      <a class="doc-card" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/collab.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-users"/></svg><div class="doc-t">局域网实时协作</div><div class="doc-d">分享链接、权限与同伴如何加入</div></a>
+      <a class="doc-card" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/zh/troubleshooting.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-wrench"/></svg><div class="doc-t">故障排查</div><div class="doc-d">编译、PDF、协作、AI 的检查清单</div></a>
     </div>
-    <p class="fade" style="margin-top:22px;font-size:14px">
-      <a class="btn ghost" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/index.md" target="_blank">浏览完整手册（中文 / English）→</a>
-    </p>
+    <p style="margin-top:22px"><a class="btn ghost sm" href="https://github.com/Jensen-Yao/CSleaf/blob/main/docs/manual/index.md" target="_blank" rel="noopener">浏览完整手册（中文 / English）<svg class="i"><use href="#i-arrow"/></svg></a></p>
   </div>
 </section>
 
-<style>
-.doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:30px}
-.doc-card{display:block;padding:18px 18px 16px;background:var(--bg1);border:1px solid var(--border);border-radius:13px;color:var(--text);text-decoration:none;transition:.18s}
-.doc-card:hover{border-color:var(--green);transform:translateY(-3px);box-shadow:0 14px 40px #00000055}
-.doc-ico{font-size:24px;margin-bottom:8px}
-.doc-t{font-weight:700;font-size:14.5px;margin-bottom:3px}
-.doc-d{font-size:12.5px;color:var(--text1);line-height:1.5}
-</style>
-
-<section id="compare" style="background:var(--bg1);border-top:1px solid var(--border)">
+<section class="final">
   <div class="wrap">
-    <div class="kicker fade">Compare</div>
-    <h2 class="fade">为什么不是它们？</h2>
-    <table class="fade">
-      <tr><th></th><th>CSleaf</th><th>Overleaf</th><th>Overleaf CE 自部署</th><th>TeXstudio</th><th>VS Code + 插件</th></tr>
-      <tr><td>本地运行 · 数据不出机器</td><td class="yes">✓</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-      <tr><td>无需 Docker / 复杂部署</td><td class="yes">✓</td><td class="mid">—</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-      <tr><td>现代三栏 Web 界面</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="mid">需配置</td></tr>
-      <tr><td>错误精确到命令 + 中文解释</td><td class="yes">✓</td><td class="mid">仅行号</td><td class="mid">仅行号</td><td class="no">✗</td><td class="mid">仅行号</td></tr>
-      <tr><td>一键快速修复</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="mid">部分</td></tr>
-      <tr><td>接入自己的 AI 排错 / 润色</td><td class="yes">✓</td><td class="mid">付费功能</td><td class="no">✗</td><td class="no">✗</td><td class="mid">需插件</td></tr>
-      <tr><td>局域网实时协作</td><td class="yes">✓</td><td class="mid">云端</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
-      <tr><td>Markdown / Word 预览</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td></tr>
-      <tr><td>开箱即用（0 配置写作）</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="mid">—</td><td class="no">✗</td></tr>
-      <tr><td>中文论文 / 模板支持</td><td class="yes">✓</td><td class="mid">一般</td><td class="mid">一般</td><td class="yes">✓</td><td class="mid">需配置</td></tr>
-      <tr><td>内存占用 & 启动速度</td><td class="yes">轻 · 秒级</td><td class="mid">取决于网络</td><td class="no">重</td><td class="yes">轻</td><td class="mid">中</td></tr>
-    </table>
+    <div class="kicker fade">Get started</div>
+    <h2 class="fade" style="margin-top:12px">下一篇论文，<br>在<span style="color:var(--green)">自己的电脑</span>上写。</h2>
+    <div class="ctas fade">
+      <a class="btn primary" href="https://github.com/Jensen-Yao/CSleaf" target="_blank" rel="noopener"><svg class="i"><use href="#i-github"/></svg>在 GitHub 上获取</a>
+      <a class="btn ghost" href="#demo"><svg class="i"><use href="#i-play"/></svg>再看一遍演示</a>
+    </div>
   </div>
 </section>
 
 <footer>
-  <img class="leaf" src="assets/leaf.svg" alt=""/>
-  <div><b style="color:var(--text)">CSleaf</b> — Local-first LaTeX, for researchers who hate debugging blind.</div>
-  <div style="margin-top:10px">
-    <a href="https://github.com/Jensen-Yao/CSleaf" target="_blank">GitHub</a> ·
-    <a href="https://github.com/Jensen-Yao/CSleaf/issues" target="_blank">Issues</a> ·
-    <a href="https://github.com/Jensen-Yao/CSleaf/blob/main/LICENSE" target="_blank">MIT License</a>
+  <div class="wrap">
+    <img src="assets/leaf.svg" alt=""/>
+    <div><b>CSleaf</b> — 本地优先的 LaTeX 写作环境</div>
+    <span class="sp"></span>
+    <a href="https://github.com/Jensen-Yao/CSleaf" target="_blank" rel="noopener">GitHub</a>
+    <a href="https://github.com/Jensen-Yao/CSleaf/issues" target="_blank" rel="noopener">Issues</a>
+    <a href="https://github.com/Jensen-Yao/CSleaf/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    <a href="https://github.com/Jensen-Yao" target="_blank" rel="noopener">© Jensen-Yao</a>
   </div>
-  <div style="margin-top:18px">Made with 🌿 by <a href="https://github.com/Jensen-Yao" target="_blank">Jensen-Yao</a></div>
 </footer>
 
 <script>
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.classList.add('in'); }), { threshold: 0.1 });
-  document.querySelectorAll('.fade').forEach((el) => io.observe(el));
-  function cp(btn) {
-    navigator.clipboard.writeText('git clone https://github.com/Jensen-Yao/CSleaf.git\ncd CSleaf\nnpm run setup\nnpm start').then(() => {
-      btn.textContent = '已复制 ✓'; setTimeout(() => { btn.textContent = '复制'; }, 1600);
+  (() => {
+    'use strict';
+    // reveal on scroll
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.08 });
+    document.querySelectorAll('.fade').forEach((el) => io.observe(el));
+
+    // the demo chapter buttons drive the embedded demo
+    const frame = document.getElementById('demo-frame');
+    const tabs = [...document.querySelectorAll('#demo-tabs button')];
+    const pick = (i) => { tabs.forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-pressed', k === i); }); frame.contentWindow.postMessage({ csleaf: 'demo', chapter: i }, '*'); };
+    tabs.forEach((t) => t.addEventListener('click', () => pick(+t.dataset.ch)));
+    // when the visitor picks a chapter inside the demo, the buttons above follow along
+    window.addEventListener('message', (e) => { if (e.data && e.data.csleaf === 'demo-chapter' && Number.isInteger(e.data.chapter)) tabs.forEach((t, k) => t.classList.toggle('on', k === e.data.chapter)); });
+    document.getElementById('copy').addEventListener('click', async (b) => {
+      try { await navigator.clipboard.writeText('git clone https://github.com/Jensen-Yao/CSleaf.git\ncd CSleaf\nnpm run setup\nnpm start'); b.target.textContent = '已复制 ✓'; setTimeout(() => { b.target.textContent = '复制'; }, 1600); } catch { /* clipboard unavailable */ }
     });
-  }
+  })();
 </script>
 </body>
 </html>
