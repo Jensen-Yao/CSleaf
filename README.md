@@ -120,7 +120,7 @@
 
 | 版本对比：增删一目了然，一键恢复 | 分享面板：可编辑 / 仅查看，令牌随时收回 |
 |---|---|
-| <img src="screenshots/history.png" alt="两个版本并排对比"/> | <img src="screenshots/share-closed.png" alt="分享面板：权限选择与安全说明"/> |
+| <img src="screenshots/history.png" alt="两个版本并排对比"/> | <img src="screenshots/share.png" alt="分享面板：权限选择与安全说明"/> |
 
 | Markdown 预览：公式、表格、代码 | 全项目搜索：正则 / 大小写 / 全词 |
 |---|---|
