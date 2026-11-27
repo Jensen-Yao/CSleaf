@@ -63,7 +63,9 @@
     <div class="badges fade">
       <span class="badge"><b>0</b> Docker 容器</span><span class="badge"><b>0</b> 云依赖 · 离线可用</span><span class="badge"><b>19</b> 套内置模板 · 全部真机编译验证</span><span class="badge"><b>MIT</b> 开源</span>
     </div>
-    <div class="shot fade"><img src="assets/banner.png" alt="CSleaf 主界面：波浪线精确框出拼错的命令，悬停显示中文解释，右侧 PDF 预览同步更新" width="1760" height="880"/></div>
+    <!-- The banner (assets/banner.png) is the README's header, where nothing else carries the
+         title; here the page has its own headline, so the hero shows the product itself. -->
+    <div class="shot fade"><img src="assets/diagnostics.png" alt="CSleaf 主界面：波浪线精确框出拼错的命令，悬停显示中文解释，右侧 PDF 预览同步更新" width="3000" height="1680"/></div>
   </div>
 </header>
 
@@ -213,7 +215,7 @@
         <p class="lead">CSleaf 直接调用 TeX 引擎，按 latexmk 同样的依据决定要不要再跑一轮、要不要运行 BibTeX / biber / makeindex——省掉的是启动 latexmk 本身的约 0.7 秒。</p>
       </div>
     </div>
-    <img class="fade" src="assets/demo.gif" alt="动画演示：敲错命令后被波浪线框住，悬停查看解释，一键修复，重新编译后引用恢复" width="880" height="509" loading="lazy" style="display:block;width:100%;max-width:920px;margin:0 auto;border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #00000080"/>
+    <img class="fade" src="assets/demo.gif" alt="动画演示：敲错命令后被波浪线框住，悬停查看解释，一键修复，重新编译后引用恢复" width="880" height="509" loading="lazy" style="display:block;width:100%;height:auto;max-width:920px;margin:0 auto;border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #00000080"/>
     <div class="stats fade">
       <div class="stat"><b>1.4×</b><span>修改后重新编译的提速（中位，对比 latexmk；只改错字可达 1.8 倍）</span></div>
       <div class="stat"><b>1 ms</b><span>源文件没变：直接跳过，状态栏显示「已是最新」</span></div>

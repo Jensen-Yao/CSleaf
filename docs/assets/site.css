@@ -22,7 +22,9 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 body { background: var(--bg); color: var(--t0); font: 400 15px/1.65 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 a { color: var(--green); text-decoration: none; } a:hover { text-decoration: underline; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-img { max-width: 100%; }
+/* width/height attributes only reserve the box before the image loads (they give the browser
+   the aspect ratio); they must never pin the rendered height, or the picture is stretched. */
+img { max-width: 100%; height: auto; }
 .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
 svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 ::selection { background: rgba(16, 185, 129, .3); }
@@ -75,7 +77,7 @@ p code, li code, td code { color: var(--blue); background: var(--bg2); border: 1
 .hero .ctas { display: flex; gap: 12px; margin-top: 34px; flex-wrap: wrap; align-items: center; }
 .hero .note { margin-top: 16px; font-size: 13px; color: var(--t3); }
 .hero .shot { position: relative; margin-top: 64px; border-radius: 14px 14px 0 0; border: 1px solid var(--line2); border-bottom: 0; overflow: hidden; box-shadow: 0 -1px 0 #0008 inset, 0 40px 120px #000c; background: var(--bg1); }
-.hero .shot img { display: block; width: 100%; }
+.hero .shot img { display: block; width: 100%; height: auto; }
 .hero .shot::before { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .03) inset; }
 @media (max-width: 640px) {
   /* On a phone the three-pane interface cannot be shown legibly at any height, so the hero
