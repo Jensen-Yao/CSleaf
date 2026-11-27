@@ -179,6 +179,15 @@ kbd {
 .dropdown-item.selected .check { opacity: 1; }
 .dropdown-sep { height: 1px; background: var(--border); margin: 5px 4px; }
 .dropdown-label { padding: 6px 10px 2px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); font-weight: 700; }
+/* a shortcut shown on the right of a menu item — always visible (unlike the selected ✓) */
+.dropdown-item .key { margin-left: auto; font-family: var(--font-mono); font-size: 10.5px; color: var(--text2); }
+.dropdown-hint { padding: 6px 10px 5px; font-size: 11px; line-height: 1.55; color: var(--text2); max-width: 280px; }
+
+/* split button: [action ▾] */
+.split-btn { display: inline-flex; }
+.split-btn > .btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); min-width: 84px; justify-content: center; }
+.split-btn .build-caret { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding-left: 7px; padding-right: 7px; margin-left: -1px; }
+.split-btn .dropdown-menu { min-width: 0; }
 
 /* ---------- workspace layout ---------- */
 .workspace { display: flex; flex-direction: column; height: 100%; }
@@ -1148,3 +1157,5 @@ html[data-theme='light'] .help-pre { background: #f6f8fa; border-color: var(--bo
 .help-body .help-key-row .keys kbd { font-size: 11px; }
 .help-body .help-inlinelink { font-weight: 650; border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); cursor: pointer; }
 .help-body .help-inlinelink:hover { border-bottom-style: solid; }
+.statusbar .compile-time { font-variant-numeric: tabular-nums; color: var(--text1); cursor: help; }
+.statusbar .compile-time.skipped { color: var(--text2); }

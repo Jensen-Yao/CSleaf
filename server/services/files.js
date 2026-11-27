@@ -23,6 +23,8 @@ function isArtifact(name) {
 // CSleaf's own metadata / history never show up in the file tree or exports
 const HIDDEN = new Set(['.csleaf.json', '.history', '.csleaf-template.json', '.preview-cache', '.my-templates']);
 const isHidden = (name) => HIDDEN.has(name);
+// per-document compile records written by the compiler (they enable skipping unchanged builds)
+const isBuildRecord = (name) => name.startsWith('.csleaf-build-') && name.endsWith('.json');
 
 /** Build a nested file tree, hiding TeX build artifacts. */
 function buildTree(project) {
@@ -35,7 +37,7 @@ function readDir(project, absDir) {
   let entries = [];
   try { entries = fs.readdirSync(absDir, { withFileTypes: true }); } catch { return out; }
   for (const e of entries) {
-    if (isHidden(e.name) || isArtifact(e.name)) continue;
+    if (isHidden(e.name) || isBuildRecord(e.name) || isArtifact(e.name)) continue;
     const abs = path.join(absDir, e.name);
     if (e.isDirectory()) {
       out.push({ name: e.name, path: relPath(project, abs), type: 'folder', children: readDir(project, abs) });
@@ -131,7 +133,7 @@ function exportZip(project) {
 
 function addDirToZip(project, absDir, relPrefix, zip) {
   for (const e of fs.readdirSync(absDir, { withFileTypes: true })) {
-    if (isHidden(e.name) || isArtifact(e.name)) continue;
+    if (isHidden(e.name) || isBuildRecord(e.name) || isArtifact(e.name)) continue;
     const abs = path.join(absDir, e.name);
     const rel = relPrefix ? `${relPrefix}/${e.name}` : e.name;
     if (e.isDirectory()) addDirToZip(project, abs, rel, zip);

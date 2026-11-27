@@ -7,7 +7,7 @@
 **本地优先的 Overleaf 风格 LaTeX 编辑器 · A local-first, Overleaf-style LaTeX editor**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.0-34d399.svg)](https://github.com/Jensen-Yao/CSleaf/releases)
+[![Version](https://img.shields.io/badge/version-1.4.0-34d399.svg)](https://github.com/Jensen-Yao/CSleaf/releases)
 [![Docs](https://img.shields.io/badge/文档-用户手册-7dd3fc.svg)](docs/manual/index.md)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2d3946)](#-快速开始-quick-start)
@@ -43,6 +43,14 @@
 - **一键快速修复**：行首灯泡提供修复，如删除多余的 `\end{}`、补全环境、在引用前加 `~`、导言区添加缺失宏包、中文文档一键切换 xelatex
 - **实时规则检查**（无需编译，保存即刷新）：环境不配对、`$`/大括号未闭合、引用不存在的标签、文献条目缺失、图片 / `\input` 文件不存在、**表格列数与列格式不符**、`\label` 写在 `\caption` 之前、用了命令却没载入对应宏包、中文文档却用 pdflatex、绝对路径图片等 25+ 条规则
 - **问题面板**：编译错误、警告与规则检查合并展示，可筛选，点击直达；排版提示（overfull / underfull）单独归类，不在编辑器里刷屏
+
+### ⚡ 编译快，而且只在需要时编译
+- **直接调用引擎，不再经过 latexmk**：要不要再跑一轮、要不要运行 BibTeX / biber / makeindex，由 CSleaf 自己判断——依据和 latexmk 相同（引擎写出的记录文件与日志），省掉的是启动 latexmk 本身的约 0.7 秒
+- **没有改动就不编译**：源文件与上次编译成功时完全一致就直接跳过（约 1 毫秒），状态栏显示「已是最新」；有报错的编译则从不跳过，装好缺失的宏包后再点编译即可
+- **大多数修改只跑一轮**：改错字、增删一句话通常一轮就够，交叉引用、目录或参考文献变了才多跑；轮数与 latexmk 相同，页数逐模板核对一致
+- **编译中继续写不会丢**：新的编译请求自动排队，上一轮一结束就接着编
+- 状态栏显示本次编译耗时，悬停可看跑了几轮；`Ctrl+Shift+Enter` 随时可强制重新编译；点「停止」立即生效
+- 本机实测（Windows · TeX Live 2026，机器空闲时跑 5 轮取中位）：修改后重新编译 **3.0 秒 → 2.2 秒**（约 1.4 倍；只改错字 1.4–1.8 倍，9 种修改里有 5 种只需一轮引擎）；保存但没有改动 **0.74 秒 → 1 毫秒**（始终跳过）
 
 ### 🤖 AI 助手——接你自己的 API Key
 - **一键解读**：任何错误旁的 ✨ 按钮，AI 给出「原因 / 解决方法 / 修改建议」，能确定时附**可一键应用的修复**
@@ -180,7 +188,7 @@ Windows 下也可以直接**双击 `CSleaf-双击启动.vbs`**（无窗口启动
 | 你在哪里 | `?` 带你去 |
 |---|---|
 | 问题面板 | [看懂并修复报错](docs/manual/zh/diagnostics.md) · [常见报错速查](docs/manual/zh/common-errors.md) |
-| 顶栏编译器下拉 / 设置 → 编译 | [选择编译器](docs/manual/zh/compilers.md)（latexmk / pdflatex / xelatex 该选哪个） |
+| 顶栏编译器下拉 / 编译按钮旁的箭头 / 设置 → 编译 | [选择编译器](docs/manual/zh/compilers.md)（latexmk / pdflatex / xelatex 该选哪个；编译是怎么运行的、何时跳过、强制重新编译） |
 | 分享面板 | [局域网实时协作](docs/manual/zh/collab.md) |
 | 侧栏「文献」 | [参考文献](docs/manual/zh/bibliography.md) |
 | 侧栏「历史」 | [版本历史](docs/manual/zh/history.md) |
@@ -199,6 +207,7 @@ Windows 下也可以直接**双击 `CSleaf-双击启动.vbs`**（无窗口启动
 |---|---|
 | `F1` | **打开帮助中心**（支持搜索） |
 | `Ctrl + Enter` | 编译（自动先保存所有改动） |
+| `Ctrl + Shift + Enter` | 强制重新编译（源码没变也会编译） |
 | `Ctrl + F` / `Ctrl + H` | 当前文件查找 / 替换 |
 | `Ctrl + Shift + F` | 全项目搜索 |
 | `Ctrl + P` / `Ctrl + Shift + P` | 快速打开文件 / 命令面板 |
@@ -220,7 +229,7 @@ Windows 下也可以直接**双击 `CSleaf-双击启动.vbs`**（无窗口启动
                  REST + WebSocket (127.0.0.1:4513, 分享时另开局域网入口)
 ┌──────────────────────────────┴─────────────────────────────────────┐
 │  Node.js · Express · ws                                            │
-│  项目/文件 CRUD · 编译编排(latexmk / xelatex + 引擎自动识别)        │
+│  项目/文件 CRUD · 编译编排(引擎直调 · 按需多轮/BibTeX · 无改动跳过) │
 │  日志解析（定位到出错命令）· 规则检查器 · 版本快照 · 全文搜索       │
 │  Yjs 协同房间（权威文档 + 落盘）· 令牌鉴权 · AI 代理（密钥不出本机）│
 │  LibreOffice 转换 · DOI/arXiv → BibTeX                             │

@@ -16,13 +16,13 @@
 | --- | --- |
 | Main file | which .tex file to compile |
 | Compiler | latexmk / pdflatex / xelatex / lualatex — see [Compilers](compilers.md) |
-| Compile | compile now (`Ctrl+Enter`); becomes a stop button while running |
+| Compile | compile now (`Ctrl+Enter`); becomes a stop button while running. The small arrow next to it offers **Rebuild** |
 | Share | start LAN collaboration — see [Collaboration](collab.md) |
 | Layout icon | five layout presets and panel toggles |
 
 ### Status bar
 
-Left to right: TeX status (click to re-detect), engine used, project compiler and main file, collaborators online, problem count, auto-compile switch, cursor position, word count.
+Left to right: TeX status (click to re-detect), engine used, project compiler and main file, collaborators online, how long the last compile took ("up to date" when nothing had changed; hover to see how many passes it ran), problem count, auto-compile switch, cursor position, word count.
 
 ### Problems panel
 

@@ -31,6 +31,8 @@ export default function StatusBar() {
 
   if (!project) return null;
 
+  const result = compileState.result;
+
   return (
     <div className="statusbar">
       <span
@@ -39,7 +41,7 @@ export default function StatusBar() {
         onClick={async () => { if (isGuest) { openSettings('editor'); return; } await reDetectTex(); loadSystem(); }}>
         {texInfo?.available ? `● ${texInfo.distro}` : `○ ${t('noTex')}`}
       </span>
-      {compileState.result?.engine && <span className="item" title={tr('本次编译使用的引擎', 'engine used for the last compile')}>{compileState.result.engine}</span>}
+      {result?.engine && <span className="item" title={tr('本次编译使用的引擎', 'engine used for the last compile')}>{result.engine}</span>}
       <span className="item">{project.compiler} · {project.mainFile}</span>
       <span className="spacer" />
       {collab.active && (
@@ -48,6 +50,11 @@ export default function StatusBar() {
         </span>
       )}
       {compileState.running && <span className="item pulse green">● {compileState.message || t('compiling')}…</span>}
+      {!compileState.running && result && (
+        <span className={`item compile-time ${result.skipped ? 'skipped' : ''}`} title={compileTimeTitle(result, tr)}>
+          {compileTimeLabel(result, tr)}
+        </span>
+      )}
       <span className={`item clickable ${issues ? 'has-issues' : ''}`} onClick={() => useStore.getState().setLayout({ logOpen: true })} title={tr('问题', 'Problems')}>
         {issues ? `⚠ ${issues}` : '✓'}
       </span>
@@ -64,4 +71,28 @@ export default function StatusBar() {
       </span>
     </div>
   );
+}
+
+/** "1.2s" for a build; "up to date" when the compile was skipped because nothing changed. */
+function compileTimeLabel(result, tr) {
+  if (result.skipped) return tr('已是最新', 'up to date');
+  if (result.timedOut) return tr('超时', 'timed out');
+  const ms = result.elapsed || 0;
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
+}
+
+function compileTimeTitle(result, tr) {
+  if (result.skipped) {
+    return tr('源文件自上次编译后没有变化，已跳过编译。按 Ctrl+Shift+Enter 可强制重新编译。',
+      'The sources have not changed since the last compile, so it was skipped. Press Ctrl+Shift+Enter to rebuild.');
+  }
+  const steps = (result.passes || []).map((p) => {
+    const m = /^tex(\d+)$/.exec(p);
+    if (m) return tr(`第 ${m[1]} 轮`, `pass ${m[1]}`);
+    return p === 'max-passes' ? tr('达到最大轮数', 'pass limit reached') : p;
+  });
+  const parts = [tr(`编译耗时 ${(result.elapsed / 1000).toFixed(2)} 秒`, `compiled in ${(result.elapsed / 1000).toFixed(2)} s`)];
+  if (steps.length) parts.push(tr(`运行步骤：${steps.join(' → ')}`, `steps: ${steps.join(' → ')}`));
+  if (result.timedOut) parts.push(tr('编译超时，已中断', 'timed out and was stopped'));
+  return parts.join('\n');
 }

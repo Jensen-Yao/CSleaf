@@ -32,6 +32,13 @@ export default function TemplateDetailModal({ id, onClose, onUse }) {
     return () => { cancelRef.current = true; };
   }, [id]);
 
+  // Esc closes, like the app's other dialogs
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
   useEffect(() => {
     if (!detail || tab !== 'preview') return;
     let cancelled = false;

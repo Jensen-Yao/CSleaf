@@ -19,6 +19,7 @@ export default function CommandPalette({ mode }) {
     const s = useStore.getState();
     return [
       { id: 'compile', label: t('cmdCompile'), Icon: PlayIcon, run: () => s.compile(), hint: 'Ctrl+Enter' },
+      { id: 'recompile', label: t('cmdRecompile'), Icon: PlayIcon, run: () => s.compile(false, { force: true }), hint: 'Ctrl+Shift+Enter' },
       { id: 'saveall', label: t('cmdSaveAll'), Icon: FileIcon, run: () => s.saveAll(), hint: 'Ctrl+S' },
       { id: 'newfile', label: t('cmdNewFile'), Icon: FilePlusIcon, run: () => {
         s.openDialog({

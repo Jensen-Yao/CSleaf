@@ -86,22 +86,28 @@ function shareUrls(req, token) {
   return { local: `http://127.0.0.1:${port}/#/s/${token}`, lan };
 }
 
-async function runCompile(project, { originId = null, auto = false } = {}) {
+async function runCompile(project, { originId = null, auto = false, force = false } = {}) {
   if (tex.isCompiling(project.id)) return null;
   broadcastProject(project.id, { type: 'compile', event: 'start', projectId: project.id, originId, auto });
   try {
     collab.flushProject(project.id);
     const result = await tex.compileProject(
       project,
-      { rootFile: project.mainFile || 'main.tex', compiler: project.compiler || 'latexmk' },
-      (phase, message) => broadcastProject(project.id, { type: 'compile', event: 'phase', projectId: project.id, phase, message, originId }),
+      { rootFile: project.mainFile || 'main.tex', compiler: project.compiler || 'latexmk', force },
+      // pass/tool/reason ride along so each client can word the progress in its own language
+      (phase, message, data) => broadcastProject(project.id, { type: 'compile', event: 'phase', projectId: project.id, phase, message, originId, ...(data || {}) }),
     );
-    projects.touchProject(project);
-    if (getSettings().history) {
-      const last = history.list(project)[0];
-      // automatic compiles are rate-limited so an afternoon of typing doesn't fill the history
-      if (!auto || !last || Date.now() - last.ts > AUTO_SNAPSHOT_MS) {
-        history.snapshot(project, auto ? 'auto' : 'manual', { ok: result.ok, engine: result.engine });
+    // Snapshotting reads and hashes every text file of the project. Do it after the
+    // response is on its way, never for a skipped compile (nothing changed), and never
+    // twice for the same content (snapshot() itself compares the hash).
+    if (!result.skipped) {
+      projects.touchProject(project);
+      if (getSettings().history) {
+        const last = history.list(project)[0];
+        // automatic compiles are rate-limited so an afternoon of typing doesn't fill the history
+        if (!auto || !last || Date.now() - last.ts > AUTO_SNAPSHOT_MS) {
+          setImmediate(() => { try { history.snapshot(project, auto ? 'auto' : 'manual', { ok: result.ok, engine: result.engine }); } catch { /* history is best-effort */ } });
+        }
       }
     }
     broadcastProject(project.id, { type: 'compile', event: 'done', projectId: project.id, originId, auto, result });
@@ -511,7 +517,7 @@ router.get('/projects/:id/search', ...proj, (req, res) => {
 router.post('/projects/:id/compile', ...proj, wrap(async (req, res) => {
   const p = req.project;
   if (tex.isCompiling(p.id)) return res.status(409).json({ error: 'A compile is already running', compiling: true });
-  res.json(await runCompile(p, { originId: req.body?.originId || null, auto: !!req.body?.auto }));
+  res.json(await runCompile(p, { originId: req.body?.originId || null, auto: !!req.body?.auto, force: !!req.body?.force }));
 }));
 
 router.post('/projects/:id/compile/cancel', ...proj, (req, res) => { res.json({ ok: tex.cancelCompile(req.params.id) }); });

@@ -26,7 +26,7 @@ In the preamble (before \begin{document}):
 \bibliography{references}                % file name without .bib
 ```
 
-With `latexmk`, BibTeX runs automatically. If a citation shows as `[?]`, the key is probably missing from the .bib file — the rule checker underlines that `\cite{}` for you.
+With `latexmk`, BibTeX (or biber for biblatex documents) runs automatically when it is needed. If a citation shows as `[?]`, the key is probably missing from the .bib file — the rule checker underlines that `\cite{}` for you.
 
 > **Note**  
 > If the project has no .bib file yet, the first DOI you paste creates `references.bib`.

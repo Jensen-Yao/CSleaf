@@ -26,7 +26,7 @@
 \bibliography{references}                % 文件名，不带 .bib
 ```
 
-使用 `latexmk` 编译时，BibTeX 会自动运行，无需手动执行。若引用显示为 `[?]`，多半是 .bib 里没有这个 key——规则检查会直接在 `\cite{}` 下划线提示。
+使用 `latexmk` 编译时，BibTeX（biblatex 文档则是 biber）会在需要时自动运行，无需手动执行。若引用显示为 `[?]`，多半是 .bib 里没有这个 key——规则检查会直接在 `\cite{}` 下划线提示。
 
 > **注意**  
 > 没有 .bib 文件时，首次粘贴 DOI 会自动创建 `references.bib`。

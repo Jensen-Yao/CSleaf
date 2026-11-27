@@ -52,7 +52,7 @@ The result is $x^2$.
 
 ### The compile takes forever / stopping it
 
-The compile button turns into a stop button. The default timeout is 120 s, adjustable under **Settings → Compile**.
+The compile button turns into a stop button; clicking it stops the engine at once. The default timeout is 120 s for the whole compile, all passes and tools included, adjustable under **Settings → Compile**.
 
 **See also**
 

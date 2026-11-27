@@ -24,6 +24,10 @@ Writing, compiling, preview and diagnostics all work offline. Only DOI lookup an
 
 No. With the `latexmk` compiler CSleaf switches to xelatex automatically, or simply use the Chinese article template. Windows' built-in Chinese fonts work out of the box.
 
+### I clicked Compile and it says "up to date"
+
+The sources are exactly what the last successful compile used, so the compile was skipped — the PDF is already current. Press `Ctrl+Shift+Enter` to compile in full. See [Choosing a compiler](compilers.md).
+
 ### Does collaboration work over the internet?
 
 It is designed for a LAN (same Wi-Fi). Over the internet, use a tool such as Tailscale or ZeroTier to put both computers on one virtual network; the share panel lists such addresses.

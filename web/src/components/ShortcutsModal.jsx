@@ -10,6 +10,7 @@ export default function ShortcutsModal() {
   const groups = [
     [zh ? '编译与保存' : 'Compile & save', [
       ['Ctrl + Enter', zh ? '编译项目（自动先保存所有改动）' : 'Compile (saves all pending edits first)'],
+      ['Ctrl + Shift + Enter', zh ? '强制重新编译（源码没变也会重编）' : 'Rebuild (even if nothing changed)'],
       ['Ctrl + S', zh ? '保存（默认已自动保存）' : 'Save (autosave is on)'],
     ]],
     [zh ? '查找与导航' : 'Find & navigate', [

@@ -14,6 +14,19 @@
 | xelatex | Chinese documents | uses the fonts installed on your system |
 | lualatex | when a modern package requires it | newer, very compatible, a bit slower |
 
+### How compiling works
+
+With `latexmk`, CSleaf calls the engine directly and decides itself whether another pass is needed. The evidence is the same latexmk uses — the engine's own recorder file and log — minus the time it takes to start latexmk:
+
+- **Nothing changed, nothing compiled.** If the sources are exactly what the last successful build used, the compile is skipped (about 1 ms) and the status bar says "up to date".
+- **Most edits take one pass.** Fixing a typo or adding a sentence needs one; extra passes come only when cross-references, the table of contents or the bibliography changed.
+- **BibTeX, biber and makeindex run only when they have something to do.**
+- **Keep writing while it compiles.** A request made during a compile is queued and runs as soon as that one finishes.
+- **A compile with errors is never skipped.** If a package was missing, install it and compile again.
+
+> **Tip**  
+> If the PDF ever looks wrong, press `Ctrl+Shift+Enter` or choose **Rebuild** in the arrow menu next to the compile button: it skips the up-to-date check and compiles in full.
+
 ### Why engines differ
 
 pdflatex cannot handle Chinese, which needs Unicode and system fonts; xelatex and lualatex can. With `latexmk` CSleaf decides for you — the status bar shows which engine was actually used.

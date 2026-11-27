@@ -1,7 +1,18 @@
 % Academic poster template (tikzposter, A0 portrait).
-\documentclass[25pt, a0paper, portrait, margin=10mm, innermargin=15mm, blockverticalspace=10mm]{tikzposter}
+% Paper size, orientation and the base font size are class options. The margins are set a
+% little further down: tikzposter's margin=… class options do work, but the class also
+% reports them as "Unused global option(s)", which only looks as if something went wrong.
+\documentclass[25pt, a0paper, portrait]{tikzposter}
 
 \usepackage{booktabs}
+\usetikzlibrary{positioning}   % places the boxes of the flow chart with "right=3cm of …"
+
+% page margin, margin inside a block, and the vertical gap between blocks
+\geometry{margin=10mm}
+\makeatletter
+  \setlength{\TP@innermargin}{15mm}
+  \setlength{\TP@blockverticalspace}{10mm}
+\makeatother
 
 \title{An Academic Poster Template}
 \author{First Author, Second Author}   % note: tikzposter titles break with \and
@@ -31,8 +42,8 @@
         \node[draw, rounded corners, fill=blue!15, minimum width=6cm, minimum height=2cm] (a) {Input};
         \node[draw, rounded corners, fill=green!15, minimum width=6cm, minimum height=2cm, right=3cm of a] (b) {Model};
         \node[draw, rounded corners, fill=orange!15, minimum width=6cm, minimum height=2cm, right=3cm of b] (c) {Output};
-        \draw[-latex, line width=2pt] (a) -- (b);
-        \draw[-latex, line width=2pt] (b) -- (c);
+        \draw[-latex, line width=2pt] (a.east) -- (b.west);
+        \draw[-latex, line width=2pt] (b.east) -- (c.west);
       \end{tikzpicture}
     \end{tikzfigure}
   }

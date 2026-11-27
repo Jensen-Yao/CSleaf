@@ -13,6 +13,17 @@ const LS = {
 
 let saveTimers = new Map(); // path -> timer
 let compileTimer = null;
+/** A compile requested while one was running; started as soon as that one finishes. */
+let pendingCompile = null;
+let pendingTimer = null;
+function runPendingCompile() {
+  if (!pendingCompile) return;
+  const next = pendingCompile;
+  pendingCompile = null;
+  // a short pause lets a burst of saves collapse into one compile
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(() => useStore.getState().compile(next.silent, next.opts), 120);
+}
 let lintTimer = null;
 let diagSeq = 0;
 let collabMod = null;
@@ -20,8 +31,16 @@ const loadCollab = () => (collabMod ||= import('./collab.js'));
 let markersMod = null;
 const loadMarkers = () => (markersMod ||= import('./markers.js'));
 
-export const PRESETS = ['three', 'split', 'left', 'editor', 'pdf'];
-const DEFAULT_LAYOUT = { sidebarWidth: 250, previewWidth: 520, previewHeight: 340, logHeight: 200, preset: 'three', maximize: null, sidebarOpen: true, previewOpen: true, logOpen: false };
+/** Progress of a collaborator's compile, worded in the viewer's language (the server sends the facts). */
+function compilePhaseMessage(m, tr) {
+  if (m.phase === 'pass') return tr(`第 ${m.pass} 轮编译 · ${m.tool}`, `pass ${m.pass} · ${m.tool}`);
+  if (m.phase === 'index') return tr('生成索引 (makeindex)', 'building the index (makeindex)');
+  if (m.phase === 'bib') return tr(`运行参考文献 (${m.tool})`, `running ${m.tool}`);
+  if (m.phase === 'rerun') return tr('目录或交叉引用有更新，再编译一轮', 'one more pass');
+  return m.message || '';
+}
+
+export const PRESETS = ['three', 'split', 'left', 'editor', 'pdf'];const DEFAULT_LAYOUT = { sidebarWidth: 250, previewWidth: 520, previewHeight: 340, logHeight: 200, preset: 'three', maximize: null, sidebarOpen: true, previewOpen: true, logOpen: false };
 
 export const useStore = create((set, get) => ({
   // ---------- modals & dialogs ----------
@@ -293,6 +312,8 @@ export const useStore = create((set, get) => ({
   goHome: async () => {
     await get().saveAll();
     clearTimeout(compileTimer);
+    clearTimeout(pendingTimer);
+    pendingCompile = null;
     await get().leaveProject();
     set({ view: 'home', project: null, tree: null, tabs: [], activePath: null, compileState: { running: false, phase: '', message: '', result: null }, collab: { active: false, mode: 'edit', isOwner: true, status: 'offline', users: [], share: null }, history: [] });
     get().loadProjects();
@@ -440,7 +461,9 @@ export const useStore = create((set, get) => ({
       get().scheduleLint(700);
       if (get().serverSettings.autoCompile) {
         clearTimeout(compileTimer);
-        compileTimer = setTimeout(() => get().compile(true, { auto: true }), 1600);
+        // Short, because it is safe to be short: a request that arrives while a compile is
+        // running is queued rather than dropped, so an early compile can never leave the PDF stale.
+        compileTimer = setTimeout(() => get().compile(true, { auto: true }), 700);
       }
     } catch (e) {
       get().toast(`Save failed: ${e.message}`, 'error');
@@ -542,16 +565,23 @@ export const useStore = create((set, get) => ({
   setLogTab: (tab) => set({ logOpenTab: tab }),
 
   compile: async (silent = false, opts = {}) => {
-    const { project, compileState } = get();
-    if (!project || compileState.running) return;
+    const { project } = get();
+    if (!project) return;
+    if (get().compileState.running) {
+      // A compile is in flight. Drop-on-the-floor would leave the PDF stale when the edit
+      // that triggered this request happened after that compile read the files — so remember
+      // that another round is wanted and run it as soon as the current one finishes.
+      pendingCompile = { silent, opts };
+      return;
+    }
     // the compiler reads files from disk: flush pending edits first so Ctrl+Enter right after typing is not stale
     await Promise.all(get().tabs.filter((t) => t.dirty).map((t) => get().saveFile(t.path)));
-    if (get().compileState.running) return;
+    if (get().compileState.running) { pendingCompile = { silent, opts }; return; }
     const originId = Math.random().toString(36).slice(2);
     set({ compileState: { running: true, phase: 'starting', message: '', result: get().compileState.result, originId } });
     if (!silent) set((s) => ({ layout: { ...s.layout, logOpen: true }, logOpenTab: 'issues' }));
     try {
-      const result = await api.compile(project.id, { root: project.mainFile, compiler: project.compiler, originId, auto: !!opts.auto });
+      const result = await api.compile(project.id, { root: project.mainFile, compiler: project.compiler, originId, auto: !!opts.auto, force: !!opts.force });
       get().finishCompile(result, { silent, manual: !silent && !opts.auto });
     } catch (e) {
       set({ compileState: { running: false, phase: 'error', message: e.message, result: get().compileState.result } });
@@ -559,12 +589,19 @@ export const useStore = create((set, get) => ({
     }
   },
   finishCompile: (result, { silent = true, manual = false } = {}) => {
-    if (!result || result.reason === 'cancelled') { set((s) => ({ compileState: { ...s.compileState, running: false, phase: 'done' } })); return; }
+    if (!result || result.reason === 'cancelled') { set((s) => ({ compileState: { ...s.compileState, running: false, phase: 'done' } })); runPendingCompile(); return; }
     const t = get().t;
     set({ compileState: { running: false, phase: 'done', message: '', result, originId: null } });
+    if (result.skipped) {
+      // nothing changed: the PDF on screen is already the right one, so do not reload it
+      runPendingCompile();
+      return;
+    }
     if (result.pdf) get().bumpPdf(result.pdf);
     if (!silent) {
-      if (result.ok) get().toast(t('compileOk'), 'success');
+      if (result.timedOut) get().toast(t('compileTimedOut'), 'error', 5200);
+      else if (result.reason === 'engine-failed') get().toast(`${t('compileFailed')}: ${t('compileEngineFailed')}`, 'error', 5200);
+      else if (result.ok) get().toast(t('compileOk'), 'success');
       else if (result.status === 'success-with-errors') get().toast(t('compileWarn'), 'warn');
       else get().toast(`${t('compileFailed')}${result.message ? ': ' + result.message : ''}`, 'error', 4200);
     }
@@ -574,17 +611,24 @@ export const useStore = create((set, get) => ({
     get().loadHistory();
     if (manual && result.ok && get().prefs.autoSync) setTimeout(() => window.dispatchEvent(new CustomEvent('csleaf:forward-sync')), 700);
     if (result.ok) { try { localStorage.setItem('csleaf.compiledOnce', '1'); } catch { /* ignore */ } window.dispatchEvent(new CustomEvent('csleaf:compiled')); }
+    runPendingCompile();
   },
   onRemoteCompile: (m) => {
     if (m.projectId !== get().project?.id) return;
     const st = get();
     if (m.originId && m.originId === st.compileState.originId) return; // our own request
     if (m.event === 'start') set({ compileState: { running: true, phase: 'starting', message: st.tr('协作者正在编译…', 'A collaborator is compiling…'), result: st.compileState.result } });
-    else if (m.event === 'phase') set((s) => ({ compileState: { ...s.compileState, phase: m.phase, message: m.message || '' } }));
+    else if (m.event === 'phase') set((s) => ({ compileState: { ...s.compileState, phase: m.phase, message: compilePhaseMessage(m, st.tr) } }));
     else if (m.event === 'done') get().finishCompile(m.result, { silent: true });
     else if (m.event === 'error') set((s) => ({ compileState: { ...s.compileState, running: false, phase: 'error', message: m.message } }));
   },
   cancelCompile: async () => {
+    // "Stop" means stop: a compile queued during this one, or one still waiting for its
+    // debounce, is dropped as well — otherwise the engine would start again right after
+    // the stop and the button would seem to do nothing. The next edit queues a fresh one.
+    pendingCompile = null;
+    clearTimeout(pendingTimer);
+    clearTimeout(compileTimer);
     try { await api.cancelCompile(get().project.id); } catch { /* ignore */ }
   },
 

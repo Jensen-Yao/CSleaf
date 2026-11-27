@@ -292,6 +292,7 @@ function MonacoForTab({ tab }) {
           useStore.getState().setOutline(parseOutline(editor.getValue()));
           useStore.getState().setWordCount(countWords(editor.getValue()));
           editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => { useStore.getState().compile(); });
+          editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => { useStore.getState().compile(false, { force: true }); });
           editor.addAction({
             id: 'csleaf.forward-sync', label: 'SyncTeX: cursor → PDF',
             keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyS],

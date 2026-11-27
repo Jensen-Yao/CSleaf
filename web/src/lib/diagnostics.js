@@ -85,6 +85,8 @@ const COMPILE_HINTS = {
   package: ['某个宏包报错了。常见原因：宏包用法不对，或与其他宏包冲突。', 'A package reported an error (wrong usage or a conflict).'],
   class: ['文档类报错了：检查传给它的选项是否正确。', 'The document class reported an error; check its options.'],
   driver: ['生成 PDF 的后端程序报错了，通常与前面的错误或图片、字体有关。', 'The PDF backend failed, usually due to an earlier error, an image or a font.'],
+  fatal: ['引擎没有生成 PDF 就结束了，通常是前面的错误导致的。先修最前面的那一条。', 'The engine stopped without producing a PDF, usually because of an earlier error — fix the first one.'],
+  timeout: ['编译超过了时间上限，被中断。大文档、首次使用 TikZ 或字体缓存时会比较慢：在「设置 → 编译」里调大超时；也请检查是否有死循环（未闭合的循环、递归定义）。', 'The compile hit the time limit and was stopped. Raise it under Settings → Compile; also look for a loop in the source (an unclosed loop, a recursive definition).'],
   generic: ['编译在这一行附近遇到了问题。', 'LaTeX ran into a problem here.'],
 };
 

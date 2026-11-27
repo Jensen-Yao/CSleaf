@@ -7,6 +7,7 @@
 ### Compile & save
 
 - `Ctrl+Enter` — compile (saves pending edits first)
+- `Ctrl+Shift+Enter` — rebuild (compiles even if nothing changed)
 - `Ctrl+S` — save
 
 ### Find & navigate

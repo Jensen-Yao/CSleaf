@@ -25,6 +25,7 @@ export default function Workspace() {
       if (!ctrl) return;
       const key = e.key.toLowerCase();
       if (key === 's') { e.preventDefault(); s.saveAll(); }
+      else if (key === 'enter' && e.shiftKey) { e.preventDefault(); s.compile(false, { force: true }); }
       else if (key === 'enter') { e.preventDefault(); s.compile(); }
       else if (key === 'p' && e.shiftKey) { e.preventDefault(); s.openModal('palette'); }
       else if (key === 'f' && e.shiftKey) { e.preventDefault(); s.openModal('search'); }

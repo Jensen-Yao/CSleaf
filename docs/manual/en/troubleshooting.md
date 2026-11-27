@@ -8,17 +8,18 @@
 
 - Check the status bar for a TeX distribution; if absent, [install one](install-tex.md).
 - Is **Main file** the one containing `\documentclass`?
-- While a compile runs, a new request is not queued — wait for it to finish.
+- A request made while a compile runs is queued and runs as soon as it finishes — watch the status bar.
 
 ### The PDF preview is empty or stale
 
 - With errors present the PDF may be the previous one — fix the first error.
+- "Up to date" in the status bar means the sources have not changed since the last compile. If you are sure they did, press `Ctrl+Shift+Enter` to rebuild.
 - Click the refresh button in the PDF toolbar.
 - Blank pages or Unicode errors for Chinese: switch the compiler to `xelatex`.
 
 ### The compile was killed by the timeout
 
-Large documents, first-time TikZ use or font caches can be slow. Raise the timeout under **Settings → Compile** (up to 10 minutes), or look for a loop in the source (an unclosed loop, a recursive definition).
+Large documents, first-time TikZ use or font caches can be slow. Raise the timeout under **Settings → Compile** (up to 10 minutes), or look for a loop in the source (an unclosed loop, a recursive definition). The timeout covers the whole compile, all passes and tools included.
 
 ### A .sty file is reported missing
 

@@ -140,15 +140,36 @@ export default function TopBar() {
         )}
       </div>
 
-      {/* compile */}
+      {/* compile: the button compiles; the arrow offers a forced rebuild */}
       {running ? (
         <button className="btn primary" onClick={cancelCompile} style={{ minWidth: 96 }}>
           <span className="spin"><StopIcon width={13} height={13} /></span> {t('compiling')}…
         </button>
       ) : (
-        <button className="btn primary" onClick={() => compile()} style={{ minWidth: 96 }} title="Ctrl+Enter">
-          <PlayIcon width={13} height={13} /> {t('compile')}
-        </button>
+        <div className="split-btn">
+          <button className="btn primary" onClick={() => compile()} title={`${t('compile')} (Ctrl+Enter)`}>
+            <PlayIcon width={13} height={13} /> {t('compile')}
+          </button>
+          <div className="dropdown">
+            <button className="btn primary build-caret" onClick={() => setMenu(menu === 'build' ? null : 'build')} title={tr('编译选项', 'Build options')} aria-label={tr('编译选项', 'Build options')}>
+              <ChevronIcon width={12} height={12} style={{ transform: 'rotate(90deg)' }} />
+            </button>
+            {menu === 'build' && (
+              <div className="dropdown-menu" style={{ minWidth: 280 }}>
+                <div className="dropdown-label">{t('compile')}</div>
+                <button className="dropdown-item" onClick={() => { compile(); setMenu(null); }}>
+                  {t('compile')} <span className="key">Ctrl+Enter</span>
+                </button>
+                <button className="dropdown-item" onClick={() => { compile(false, { force: true }); setMenu(null); }}>
+                  {tr('强制重新编译', 'Rebuild')} <span className="key">Ctrl+Shift+Enter</span>
+                </button>
+                <div className="dropdown-hint">
+                  {tr('源文件没有变化时会跳过编译，状态栏显示「已是最新」。觉得 PDF 不对时，用强制重新编译。', 'When nothing has changed the compile is skipped ("up to date" in the status bar). If the PDF ever looks wrong, rebuild.')}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       <button className="icon-btn" title={`${tr('全项目搜索', 'Search project')} (Ctrl+Shift+F)`} onClick={() => openModal('search')}><SearchIcon /></button>
@@ -165,13 +186,13 @@ export default function TopBar() {
             <div className="dropdown-label">{tr('布局', 'Layout')}</div>
             {LAYOUTS.map(([id, zh, en, key]) => (
               <button key={id} className={`dropdown-item ${layout.preset === id ? 'selected' : ''}`} onClick={() => { useStore.getState().setPreset(id); setMenu(null); }}>
-                {tr(zh, en)} <span className="check" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>{key}</span>
+                {tr(zh, en)} <span className="key">{key}</span>
               </button>
             ))}
             <div className="dropdown-sep" />
-            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('sidebar'); }}>{tr('显示/隐藏侧栏', 'Toggle sidebar')} <span className="check">Ctrl+B</span></button>
-            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('preview'); }}>{tr('显示/隐藏 PDF', 'Toggle PDF')} <span className="check">Ctrl+Shift+E</span></button>
-            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('log'); }}>{tr('显示/隐藏问题面板', 'Toggle problems')} <span className="check">Ctrl+J</span></button>
+            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('sidebar'); }}>{tr('显示/隐藏侧栏', 'Toggle sidebar')} <span className="key">Ctrl+B</span></button>
+            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('preview'); }}>{tr('显示/隐藏 PDF', 'Toggle PDF')} <span className="key">Ctrl+Shift+E</span></button>
+            <button className="dropdown-item" onClick={() => { useStore.getState().togglePanel('log'); }}>{tr('显示/隐藏问题面板', 'Toggle problems')} <span className="key">Ctrl+J</span></button>
             <div className="dropdown-sep" />
             <button className="dropdown-item" onClick={() => { useStore.getState().resetLayout(); setMenu(null); }}>{tr('重置布局与面板大小', 'Reset layout and sizes')}</button>
             <div className="dropdown-sep" />
