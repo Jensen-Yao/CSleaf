@@ -7,10 +7,9 @@ const { validName } = require('./projects');
 
 /** Resolve a project-relative path safely (no escapes, no absolute parts). */
 function safePath(project, rel) {
-  const clean = String(rel || '').replace(/\\/g, '/').replace(/^\/+/, '');
-  if (clean.includes('..') || path.isAbsolute(clean)) return null;
-  const abs = path.join(project.dir, clean);
-  if (!abs.startsWith(project.dir)) return null;
+  const clean = String(rel || '').replace(/\\/g, '/');
+  if (path.isAbsolute(clean) || /^[a-z]:/i.test(clean) || clean.split('/').includes('..') || clean.includes('\0')) return null;
+  const abs = path.resolve(project.dir, clean);
   return abs;
 }
 
@@ -146,7 +145,7 @@ function cleanArtifacts(project) {
   let removed = 0;
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.isDirectory() && e.name === '.history') continue; // keep version history intact
+      if (e.isDirectory() && isHidden(e.name)) continue;
       const abs = path.join(dir, e.name);
       if (e.isDirectory()) { walk(abs); continue; }
       if (isArtifact(e.name)) { fs.rmSync(abs); removed++; }
@@ -183,5 +182,5 @@ function parseBibFile(content) {
 
 module.exports = {
   buildTree, readFile, writeFile, createEntry, renameEntry, deleteEntry,
-  saveUploaded, exportZip, cleanArtifacts, parseBibFile, safePath, isArtifact, isHidden, isTextFile,
+  saveUploaded, exportZip, cleanArtifacts, parseBibFile, safePath, relPath, isArtifact, isHidden, isTextFile,
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { api, streamAI } from '../lib/api';
 import { CheckIcon, AlertIcon, RefreshIcon, CopyIcon, SparklesIcon } from './Icons.jsx';
@@ -126,7 +126,7 @@ export default function SettingsModal() {
                 {!isGuest && <NameRow tr={tr} toast={toast} />}
               </>
             )}
-            {tab === 'ai' && !isGuest && <AiTab tr={tr} toast={toast} />}
+            {tab === 'ai' && !isGuest && <AiTab tr={tr} />}
             {tab === 'about' && (
               <div className="about-box">
                 <img src="/leaf.svg" width="54" height="54" alt="" style={{ borderRadius: 14 }} />
@@ -251,93 +251,157 @@ function NameRow({ tr, toast }) {
   );
 }
 
-function AiTab({ tr, toast }) {
-  const [cfg, setCfg] = useState(null);
-  const [apiKey, setApiKey] = useState('');
-  const [testState, setTestState] = useState(null); // null | 'busy' | {ok, msg}
-  const [busy, setBusy] = useState(false);
+function AiTab({ tr }) {
+  const { config: saved, configStatus, configError } = useStore(s => s.ai);
+  const { loadAiConfig, saveAiConfig } = useStore.getState();
+  const [draft, setDraft] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [models, setModels] = useState([]);
+  const requestRef = useRef(null);
 
-  useEffect(() => { api.aiConfig().then(setCfg).catch(() => {}); }, []);
-  if (!cfg) return <div className="log-empty">…</div>;
-  const presets = Object.entries(cfg.presets || {});
-  const preset = cfg.presets?.[cfg.provider];
-  const needsKey = !preset?.noKey && !/^https?:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || '');
+  useEffect(() => {
+    if (configStatus === 'idle') loadAiConfig();
+  }, [configStatus, loadAiConfig]);
+  useEffect(() => () => requestRef.current?.abort(), []);
+  if (!saved) {
+    return configStatus === 'error'
+      ? <div className="ai-settings-actions"><div role="alert">{configError}</div><button className="btn" onClick={loadAiConfig}>{tr('重试', 'Retry')}</button></div>
+      : <div className="log-empty" role="status">{tr('正在读取 AI 设置…', 'Loading AI settings…')}</div>;
+  }
 
-  const save = async (patch) => {
-    setBusy(true);
-    try {
-      const next = await api.saveAiConfig({ ...patch, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) });
-      setCfg(next);
-      if (apiKey.trim()) setApiKey('');
-      useStore.setState((s) => ({ ai: { ...s.ai, config: next } }));
-      return next;
-    } catch (e) { toast(e.message, 'error'); return null; } finally { setBusy(false); }
+  const value = draft || saved;
+  const { provider, baseUrl, model, apiKey = '', clearKey = false } = value;
+  const preset = saved.presets?.[provider];
+  const endpoint = aiEndpoint(baseUrl);
+  const sameOrigin = !!endpoint && endpoint.origin === aiEndpoint(saved.baseUrl)?.origin;
+  const savedKey = sameOrigin && saved.hasKey && !clearKey;
+  const needsKey = endpoint && !(endpoint.hostname === 'localhost' || endpoint.hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(endpoint.hostname));
+  const changed = provider !== saved.provider || baseUrl !== saved.baseUrl || model !== saved.model || !!apiKey.trim() || clearKey;
+  const canTest = !!(endpoint && model.trim() && (!needsKey || savedKey || apiKey.trim()));
+  const suggestions = [...new Set([...models, ...(preset?.models || [])])].slice(0, 100);
+
+  const change = (patch) => {
+    setDraft({ ...value, ...patch });
+    setNotice(null);
+    if ('baseUrl' in patch) setModels([]);
   };
-  const pick = (id) => save({ provider: id, baseUrl: cfg.presets[id].baseUrl, model: cfg.presets[id].models?.[0] || cfg.model, usePreset: true });
-  const runTest = async () => {
-    setTestState('busy');
-    try {
-      const next = await save({});
-      const r = await api.aiTest();
-      setTestState({ ok: true, msg: tr('连接成功', 'Connected') + (r.models?.length ? ` · ${r.models.length} ${tr('个模型', 'models')}` : '') });
-    } catch (e) { setTestState({ ok: false, msg: e.message }); }
+  const chooseProvider = (id) => {
+    if (provider === id) return;
+    const choice = saved.presets[id];
+    change({ provider: id, baseUrl: choice.baseUrl, model: choice.models?.[0] || '', apiKey: '', clearKey: false });
   };
-  const quickAsk = async () => {
-    setTestState('busy');
+  const run = async (action) => {
+    if (requestRef.current) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setBusy(changed ? 'save' : action);
+    setNotice(null);
     try {
-      await save({});
-      const text = await streamAI({ mode: 'ask', instruction: tr('只回复"连接成功"四个字', 'Reply with exactly: OK'), lang: useStore.getState().lang });
-      setTestState({ ok: true, msg: tr('模型回答：', 'Model answered: ') + text.trim().slice(0, 40) });
-    } catch (e) { setTestState({ ok: false, msg: e.message }); }
+      const config = changed ? await saveAiConfig({ provider, baseUrl, model, apiKey, clearKey }) : saved;
+      if (controller.signal.aborted) return;
+      setDraft(null);
+      if (action === 'save') {
+        setNotice({ text: tr('AI 设置已保存', 'AI settings saved') });
+      } else if (action === 'test') {
+        setBusy('test');
+        const reply = await streamAI({ mode: 'ask', instruction: 'Reply with exactly: OK', lang: useStore.getState().lang }, { signal: controller.signal });
+        if (!controller.signal.aborted) setNotice({ text: tr(`${config.model} 已响应：${reply.trim().slice(0, 80)}`, `${config.model} replied: ${reply.trim().slice(0, 80)}`) });
+      } else {
+        setBusy('models');
+        const { models: available, modelAvailable } = await api.aiTest(controller.signal);
+        if (controller.signal.aborted) return;
+        setModels(available || []);
+        setNotice(modelAvailable === false
+          ? { error: true, text: tr('当前模型不在返回列表中。请检查名称，或从模型下拉建议中选择。', 'The configured model is absent from the list. Check the name or pick a model from the suggestions.') }
+          : { text: tr(`已读取 ${available.length} 个模型`, `Loaded ${available.length} model IDs`) });
+      }
+    } catch (e) {
+      if (!controller.signal.aborted) setNotice({ error: true, text: e.message });
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        if (!controller.signal.aborted) setBusy('');
+      }
+    }
+  };
+  const cancel = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setBusy('');
+    setNotice({ text: tr('已取消请求', 'Request cancelled') });
   };
 
   return (
-    <>
-      <div className="ai-intro"><SparklesIcon width={16} height={16} style={{ color: 'var(--accent)', flex: 'none' }} />
-        <div>{tr('选择你已有账号的服务商，粘贴 API Key 即可。密钥只保存在这台电脑的 workspace/settings.json 里，不会上传到任何其他地方。',
-                  'Pick a provider you have an account with and paste its API key. The key is stored only in workspace/settings.json on this computer.')}</div>
-      </div>
+    <form className="ai-settings-form" onSubmit={(event) => {
+      event.preventDefault();
+      if (!busy && canTest) run('test');
+    }}>
       <div className="form-row">
         <label>{tr('服务商', 'Provider')}</label>
-        <div className="preset-chips">
-          {presets.map(([id, p]) => (
-            <button key={id} className={`preset-chip ${cfg.provider === id ? 'on' : ''}`} onClick={() => pick(id)}>{p.label}</button>
+        <div className="preset-chips" role="group" aria-label={tr('服务商', 'Provider')}>
+          {Object.entries(saved.presets || {}).map(([id, p]) => (
+            <button type="button" key={id} className={`preset-chip ${provider === id ? 'on' : ''}`} aria-pressed={provider === id} disabled={!!busy}
+              onClick={() => chooseProvider(id)}>{p.label}</button>
           ))}
         </div>
       </div>
       <div className="form-row">
-        <label>{tr('接口地址（OpenAI 兼容）', 'Base URL (OpenAI-compatible)')}</label>
-        <input value={cfg.baseUrl || ''} spellCheck={false} onChange={e => setCfg({ ...cfg, baseUrl: e.target.value })} onBlur={() => save({ baseUrl: cfg.baseUrl })} placeholder="https://…" />
+        <label htmlFor="ai-base-url">{tr('接口地址（OpenAI 兼容）', 'Base URL (OpenAI-compatible)')}</label>
+        <input id="ai-base-url" value={baseUrl} disabled={!!busy} spellCheck={false} aria-invalid={!!(baseUrl && !endpoint)}
+          aria-describedby={baseUrl && !endpoint ? 'ai-url-error' : undefined} onChange={e => change({ baseUrl: e.target.value })} placeholder="https://…" />
+        {baseUrl && !endpoint && <div className="settings-hint" id="ai-url-error">{tr('请输入有效的 HTTP 或 HTTPS 服务地址。', 'Enter a valid HTTP or HTTPS endpoint.')}</div>}
       </div>
       <div className="form-row">
-        <label>{tr('模型', 'Model')}</label>
-        <input value={cfg.model || ''} spellCheck={false} onChange={e => setCfg({ ...cfg, model: e.target.value })} onBlur={() => save({ model: cfg.model })} list="csleaf-models" placeholder={tr('可手动填写', 'type to override')} />
-        <datalist id="csleaf-models">{(preset?.models || []).map((m) => <option key={m} value={m} />)}</datalist>
+        <label htmlFor="ai-model-name">{tr('模型', 'Model')}</label>
+        <input id="ai-model-name" value={model} disabled={!!busy} spellCheck={false} onChange={e => change({ model: e.target.value })}
+          list="csleaf-models" placeholder={tr('填写模型名称', 'Enter the model ID')} />
+        <datalist id="csleaf-models">{suggestions.map(m => <option key={m} value={m} />)}</datalist>
       </div>
       <div className="form-row">
-        <label>{tr('API Key', 'API key')}{cfg.hasKey && <span className="badge green" style={{ marginLeft: 8 }}>{tr('已保存', 'saved')} {cfg.keyHint}</span>}</label>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input type="password" value={apiKey} autoComplete="off" spellCheck={false} onChange={e => setApiKey(e.target.value)}
-            onBlur={() => apiKey.trim() && save({})} placeholder={cfg.hasKey ? tr('留空则保持不变', 'leave blank to keep') : 'sk-…'} style={{ flex: 1 }} />
-          {cfg.hasKey && <button className="btn small danger" onClick={async () => { setCfg(await api.saveAiConfig({ clearKey: true })); }}>{tr('清除', 'Clear')}</button>}
+        <label htmlFor="ai-api-key">{tr('API Key', 'API key')} {savedKey && <span className="badge green">{saved.keyHint}</span>}</label>
+        <div className="ai-key-row">
+          <input id="ai-api-key" type="password" value={apiKey} disabled={!!busy} autoComplete="off" spellCheck={false}
+            onChange={e => change({ apiKey: e.target.value, clearKey: false })}
+            placeholder={savedKey ? tr('留空以保留已保存的密钥', 'Leave blank to keep the saved key') : needsKey ? 'sk-…' : tr('本地服务可留空', 'Optional for local services')} />
+          {savedKey && <button type="button" className="btn small" disabled={!!busy} onClick={() => change({ apiKey: '', clearKey: true })}>{tr('移除密钥', 'Remove key')}</button>}
+          {clearKey && <button type="button" className="btn small" disabled={!!busy} onClick={() => change({ clearKey: false })}>{tr('保留密钥', 'Keep key')}</button>}
         </div>
+        {clearKey && <div className="settings-hint">{tr('保存后会移除当前密钥。', 'Saving will remove the current key.')}</div>}
+        {!sameOrigin && saved.hasKey && needsKey && <div className="settings-hint">{tr('请为新地址填写相应的密钥。', 'Enter the API key for this endpoint.')}</div>}
+        {preset?.keyUrl && needsKey &&
+          <a className="settings-hint" href={preset.keyUrl} target="_blank" rel="noreferrer">{tr('前往服务商获取 API Key', 'Get an API key from the provider')}</a>}
+        {preset?.noKey && <div className="settings-hint">{tr('请先启动 Ollama，并用 ollama list 查看已经下载的模型名称。', 'Start Ollama and use ollama list to see your installed models.')}</div>}
       </div>
-      {preset?.keyUrl && needsKey && <div className="settings-hint">{tr('获取密钥：', 'Get a key: ')}<a href={preset.keyUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{preset.keyUrl}</a></div>}
-      {preset?.noKey && <div className="settings-hint">{tr('Ollama 在本机运行模型，无需密钥。先执行 ollama pull <模型名> 下载模型。', 'Ollama runs models locally without a key. Pull one first with: ollama pull <model>')}</div>}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button className="btn primary" disabled={testState === 'busy' || !cfg.baseUrl || (needsKey && !cfg.hasKey && !apiKey.trim())} onClick={quickAsk}>
-          {testState === 'busy' ? tr('测试中…', 'Testing…') : tr('发送一条测试消息', 'Send a test message')}
+      <div className="ai-settings-actions">
+        <button type="submit" className="btn primary" disabled={!!busy || !canTest}>
+          {busy === 'test' ? tr('测试中…', 'Testing…') : changed ? tr('保存并测试模型', 'Save and test model') : tr('测试模型', 'Test model')}
         </button>
-        <button className="btn" disabled={testState === 'busy'} onClick={runTest}>{tr('仅测试连接', 'Check connection only')}</button>
-        {testState && testState !== 'busy' && <span className={`badge ${testState.ok ? 'green' : 'red'}`}>{testState.msg}</span>}
-        {busy && <span className="badge">{tr('保存中…', 'saving…')}</span>}
+        <button type="button" className="btn" disabled={!!busy || !changed || !!(baseUrl && !endpoint)} onClick={() => run('save')}>
+          {busy === 'save' ? tr('保存中…', 'Saving…') : tr('保存', 'Save')}
+        </button>
+        <button type="button" className="btn" disabled={!!busy || !endpoint || (needsKey && !savedKey && !apiKey.trim())} onClick={() => run('models')}>
+          {busy === 'models' ? tr('读取中…', 'Loading…') : changed ? tr('保存并读取模型', 'Save and list models') : tr('读取模型列表', 'List models')}
+        </button>
+        {(busy === 'test' || busy === 'models') &&
+          <button type="button" className="btn" onClick={cancel}>{tr('取消请求', 'Cancel request')}</button>}
       </div>
-      <div className="settings-hint">
-        {tr('使用 AI 时，会把出错的源码片段或你选中的文字发送给你配置的服务商。编译与规则检查完全在本机进行，不依赖 AI。',
-            'Using AI sends the relevant source snippet or selection to your chosen provider. Compiling and rule checks always stay local.')}
-      </div>
-    </>
+      {busy && <div className="settings-hint" role="status">
+        {busy === 'save' ? tr('正在保存配置…', 'Saving settings…') : busy === 'test' ? tr('等待模型生成测试回复…', 'Waiting for the test reply…') : tr('正在读取服务商的模型列表…', 'Loading the provider’s models…')}
+      </div>}
+      {notice && <div className={`ai-settings-status ${notice.error ? 'error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.text}</div>}
+      <div className="settings-hint">{tr('密钥保存在本机。测试只发送一条简短消息，助手会将提问和附加源码发给所选服务商。', 'The key is stored locally. Tests send a short message. The assistant sends questions and attached source to your selected provider.')}</div>
+    </form>
   );
+}
+
+function aiEndpoint(value) {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 function CheckRow({ label, checked, onChange }) {

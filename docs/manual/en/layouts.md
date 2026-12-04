@@ -14,10 +14,12 @@
 
 You can also use the layout icon in the top bar. The layout and pane widths are remembered.
 
+In a narrow window, open the sidebar from the top bar. On smaller screens, switch between Editor and PDF below the top bar.
+
 ### Resize and maximize
 
-- Drag the bar between panes to resize; **double-click it** to reset.
-- The maximize button on the editor tab strip, the PDF toolbar and the sidebar shows one pane at a time; press `Esc` to restore.
+- Drag the divider or focus it and use the arrow keys to resize. Double-click or press `Home` to reset.
+- The editor tab strip, PDF toolbar and docked sidebar have maximize buttons. Press `Esc` to restore.
 
 ### Show and hide
 

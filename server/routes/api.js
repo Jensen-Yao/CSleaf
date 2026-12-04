@@ -76,6 +76,7 @@ function broadcastProject(projectId, msg) { collab.broadcastProject(projectId, m
 // compile orchestration (shared by the HTTP route and collaborative edits)
 // =====================================================================
 const autoTimers = new Map();
+const pendingAutoCompiles = new Set();
 const AUTO_SNAPSHOT_MS = 10 * 60 * 1000;
 
 function shareUrls(req, token) {
@@ -88,14 +89,15 @@ function shareUrls(req, token) {
 
 async function runCompile(project, { originId = null, auto = false, force = false } = {}) {
   if (tex.isCompiling(project.id)) return null;
-  broadcastProject(project.id, { type: 'compile', event: 'start', projectId: project.id, originId, auto });
+  const rootFile = (project.mainFile || 'main.tex').replace(/\\/g, '/');
+  broadcastProject(project.id, { type: 'compile', event: 'start', projectId: project.id, rootFile, originId, auto });
   try {
     collab.flushProject(project.id);
     const result = await tex.compileProject(
       project,
-      { rootFile: project.mainFile || 'main.tex', compiler: project.compiler || 'latexmk', force },
+      { rootFile, compiler: project.compiler || 'latexmk', force },
       // pass/tool/reason ride along so each client can word the progress in its own language
-      (phase, message, data) => broadcastProject(project.id, { type: 'compile', event: 'phase', projectId: project.id, phase, message, originId, ...(data || {}) }),
+      (phase, message, data) => broadcastProject(project.id, { type: 'compile', event: 'phase', projectId: project.id, rootFile, phase, message, originId, ...(data || {}) }),
     );
     // Snapshotting reads and hashes every text file of the project. Do it after the
     // response is on its way, never for a skipped compile (nothing changed), and never
@@ -110,11 +112,13 @@ async function runCompile(project, { originId = null, auto = false, force = fals
         }
       }
     }
-    broadcastProject(project.id, { type: 'compile', event: 'done', projectId: project.id, originId, auto, result });
+    broadcastProject(project.id, { type: 'compile', event: 'done', projectId: project.id, rootFile, originId, auto, result });
     return result;
   } catch (e) {
-    broadcastProject(project.id, { type: 'compile', event: 'error', projectId: project.id, originId, message: e.message });
+    broadcastProject(project.id, { type: 'compile', event: 'error', projectId: project.id, rootFile, originId, message: e.message });
     throw e;
+  } finally {
+    if (pendingAutoCompiles.delete(project.id)) scheduleAutoCompile(project.id);
   }
 }
 
@@ -123,6 +127,7 @@ function scheduleAutoCompile(projectId) {
   clearTimeout(autoTimers.get(projectId));
   autoTimers.set(projectId, setTimeout(() => {
     autoTimers.delete(projectId);
+    if (tex.isCompiling(projectId)) { pendingAutoCompiles.add(projectId); return; }
     const p = projects.getProject(projectId);
     if (p) runCompile(p, { auto: true }).catch(() => {});
   }, 1500));
@@ -167,7 +172,17 @@ router.put('/settings', ownerOnly, (req, res) => {
 
 router.get('/ai/config', ownerOnly, (req, res) => res.json(ai.publicConfig()));
 router.put('/ai/config', ownerOnly, (req, res) => res.json(ai.updateConfig(req.body || {})));
-router.post('/ai/test', ownerOnly, wrap(async (req, res) => { res.json(await ai.test()); }));
+router.post('/ai/test', ownerOnly, wrap(async (req, res) => {
+  const ac = new AbortController();
+  res.once('close', () => ac.abort());
+  if (res.destroyed) return;
+  try {
+    const result = await ai.test({ signal: ac.signal });
+    if (!res.destroyed && !res.writableEnded) res.json(result);
+  } catch (error) {
+    if (!ac.signal.aborted) throw error;
+  }
+}));
 
 /** Stream an AI answer to the browser as server-sent events. Pre-flight problems are plain JSON. */
 router.post('/ai/complete', ownerOnly, wrap(async (req, res) => {
@@ -177,20 +192,23 @@ router.post('/ai/complete', ownerOnly, wrap(async (req, res) => {
   if (body.projectId && !project) return res.status(404).json({ error: 'Project not found' });
   const built = ai.buildMessages(body, project);
 
+  const ac = new AbortController();
+  res.once('close', () => ac.abort());
+  if (res.destroyed) return;
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
-  const write = (obj) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
-  const ac = new AbortController();
-  res.on('close', () => ac.abort());
+  const write = (obj) => {
+    if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  };
   try {
-    const full = await ai.chat({ messages: built.messages, temperature: built.temperature, signal: ac.signal, onDelta: (d) => write({ t: 'd', v: d }) });
+    const full = await ai.chat({ messages: built.messages, signal: ac.signal, onDelta: (d) => write({ t: 'd', v: d }) });
     write({ t: 'end', text: full });
   } catch (e) {
-    write({ t: 'err', v: e.message, status: e.status || 500 });
+    write({ t: 'err', v: e.message, status: e.status || 500, code: e.code });
   } finally {
-    if (!res.writableEnded) res.end();
+    if (!res.destroyed && !res.writableEnded) res.end();
   }
 }));
 
@@ -295,15 +313,22 @@ router.post('/projects/import', ownerOnly, upload.single('file'), (req, res) => 
 router.patch('/projects/:id', ...proj, ownerOnly, (req, res) => {
   try {
     const p = req.project;
-    if (req.body?.name) projects.renameProject(p, req.body.name);
     const cfg = {};
-    if (req.body?.mainFile !== undefined) cfg.mainFile = req.body.mainFile;
+    if (req.body?.mainFile !== undefined) {
+      const mainFile = req.body.mainFile;
+      const candidate = typeof mainFile === 'string' && /\.(?:tex|ltx)$/i.test(mainFile) && files.safePath(p, mainFile);
+      if (!candidate || !fs.statSync(candidate, { throwIfNoEntry: false })?.isFile()) {
+        return res.status(400).json({ error: 'Select an existing TeX file as the main document' });
+      }
+      cfg.mainFile = files.relPath(p, candidate);
+    }
     if (req.body?.compiler !== undefined) cfg.compiler = req.body.compiler;
     if (req.body?.options !== undefined) cfg.options = req.body.options;
+    if (req.body?.name) projects.renameProject(p, req.body.name);
     if (cfg.mainFile !== undefined || cfg.compiler !== undefined || cfg.options) projects.updateProjectConfig(p, cfg);
     const m = projects.getProject(p.id);
     notifyTree(p.id);
-    res.json({ id: m.id, name: m.name, mainFile: m.mainFile, compiler: m.compiler, options: m.options || {} });
+    res.json({ id: m.id, name: m.name, mainFile: m.mainFile, compiler: m.compiler, options: m.options || {}, pdf: tex.previewName(m) });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
@@ -327,7 +352,7 @@ router.delete('/projects/:id', ...proj, ownerOnly, async (req, res) => {
 router.get('/projects/:id/tree', ...proj, (req, res) => {
   const p = req.project;
   res.json({
-    id: p.id, name: p.name, mainFile: p.mainFile, compiler: p.compiler, options: p.options || {},
+    id: p.id, name: p.name, mainFile: p.mainFile, compiler: p.compiler, options: p.options || {}, pdf: tex.previewName(p),
     shared: !!(p.share && p.share.token), shareMode: p.share && p.share.token ? p.share.mode : null,
     tree: files.buildTree(p),
   });
@@ -368,7 +393,11 @@ router.patch('/projects/:id/file', ...projWrite, (req, res) => {
     collab.flushProject(p.id);
     collab.closePath(p.id, from, 'file-renamed');
     files.renameEntry(p, from, req.body.newName);
-    projects.touchProject(p);
+    if (p.mainFile === from || p.mainFile?.startsWith(from + '/')) {
+      const renamedMain = to + p.mainFile.slice(from.length);
+      const mainFile = /\.(?:tex|ltx)$/i.test(renamedMain) ? renamedMain : (projects.findMainTex(p.dir) || 'main.tex');
+      projects.updateProjectConfig(p, { mainFile });
+    } else projects.touchProject(p);
     broadcastProject(p.id, { type: 'file-renamed', projectId: p.id, from, to });
     notifyTree(p.id);
     res.json({ ok: true, path: to });
@@ -381,7 +410,9 @@ router.delete('/projects/:id/file', ...projWrite, (req, res) => {
     const rel = String(req.query.path || '').replace(/\\/g, '/');
     collab.closePath(p.id, rel, 'file-removed');
     files.deleteEntry(p, rel);
-    projects.touchProject(p);
+    if (p.mainFile === rel || p.mainFile?.startsWith(rel + '/')) {
+      projects.updateProjectConfig(p, { mainFile: projects.findMainTex(p.dir) || 'main.tex' });
+    } else projects.touchProject(p);
     notifyTree(p.id);
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
@@ -404,7 +435,10 @@ router.get('/projects/:id/export', ...proj, (req, res) => {
   res.send(buf);
 });
 
-router.post('/projects/:id/clean', ...projWrite, (req, res) => { res.json({ ok: true, removed: files.cleanArtifacts(req.project) }); });
+router.post('/projects/:id/clean', ...projWrite, (req, res) => {
+  if (tex.isCompiling(req.project.id)) return res.status(409).json({ error: 'Wait for the compile to finish before cleaning' });
+  res.json({ ok: true, removed: files.cleanArtifacts(req.project) });
+});
 
 const MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
@@ -530,8 +564,8 @@ router.post('/projects/:id/synctex/view', ...proj, (req, res) => { res.json(tex.
 router.post('/projects/:id/synctex/edit', ...proj, (req, res) => { res.json(tex.synctexEdit(req.project, req.body.pdf, req.body.page, req.body.x, req.body.y)); });
 
 router.get('/projects/:id/pdf', ...proj, (req, res) => {
-  const abs = files.safePath(req.project, req.query.file || req.project.mainFile.replace(/\.tex$/, '.pdf'));
-  if (!abs || !abs.toLowerCase().endsWith('.pdf') || !fs.existsSync(abs)) return res.status(404).end();
+  const abs = tex.previewPath(req.project, req.query.file);
+  if (!abs) return res.status(404).end();
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Cache-Control', 'no-store');
   res.send(fs.readFileSync(abs));
@@ -539,8 +573,8 @@ router.get('/projects/:id/pdf', ...proj, (req, res) => {
 
 /** Open the compiled PDF in the system viewer (host only). */
 router.post('/projects/:id/open-pdf', ...proj, ownerOnly, (req, res) => {
-  const abs = files.safePath(req.project, req.body?.file || req.project.mainFile.replace(/\.tex$/, '.pdf'));
-  if (!abs || !abs.toLowerCase().endsWith('.pdf') || !fs.existsSync(abs)) return res.status(404).json({ error: 'PDF not found' });
+  const abs = tex.previewPath(req.project, req.body?.file);
+  if (!abs) return res.status(404).json({ error: 'PDF not found' });
   const { spawn } = require('child_process');
   try {
     if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', abs], { detached: true, stdio: 'ignore' }).unref();

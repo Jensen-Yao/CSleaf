@@ -47,35 +47,40 @@ export async function streamAI(body, { onDelta, signal } = {}) {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || `HTTP ${res.status}`);
+    throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { status: res.status, code: data.code });
+  }
+  if (!res.body || !res.headers.get('content-type')?.includes('text/event-stream')) {
+    throw new Error('AI response was not an event stream');
   }
   const reader = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = '';
+  let buffer = '';
   let text = '';
-  let err = null;
-  let finalText = null;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const chunk = buf.slice(0, i);
-      buf = buf.slice(i + 2);
-      for (const line of chunk.split('\n')) {
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      buffer += dec.decode(value, { stream: !done });
+      const lines = buffer.split(/\r?\n/);
+      buffer = done ? '' : lines.pop();
+      for (const line of lines) {
         if (!line.startsWith('data:')) continue;
-        try {
-          const ev = JSON.parse(line.slice(5));
-          if (ev.t === 'd') { text += ev.v; if (onDelta) onDelta(ev.v); }
-          else if (ev.t === 'end') finalText = ev.text;
-          else if (ev.t === 'err') err = ev.v;
-        } catch { /* keep-alive */ }
+        const event = JSON.parse(line.slice(5));
+        if (event.t === 'd' && typeof event.v === 'string') {
+          text += event.v;
+          onDelta?.(event.v);
+        } else if (event.t === 'err') {
+          throw Object.assign(new Error(event.v), { status: event.status, code: event.code });
+        } else if (event.t === 'end') {
+          const answer = typeof event.text === 'string' ? event.text : text;
+          if (!answer.trim()) throw new Error('AI returned an empty response');
+          return answer;
+        }
       }
+      if (done) throw new Error('AI response ended before it finished');
     }
+  } finally {
+    await reader.cancel().catch(() => {});
   }
-  if (err) throw new Error(err);
-  return finalText ?? text;
 }
 
 /** Extract {"search","replace"} from a ```fix block in the model's answer. */
@@ -99,7 +104,7 @@ export const api = {
   // AI
   aiConfig: () => request('/ai/config'),
   saveAiConfig: (patch) => request('/ai/config', { method: 'PUT', body: patch }),
-  aiTest: () => request('/ai/test', { method: 'POST' }),
+  aiTest: (signal) => request('/ai/test', { method: 'POST', signal }),
 
   // templates
   templates: () => request('/templates'),
@@ -154,7 +159,7 @@ export const api = {
 
   // diagnostics
   lint: (id) => request(`/projects/${id}/lint`),
-  search: (id, q, opts = {}) => request(`/projects/${id}/search?q=${encodeURIComponent(q)}${opts.regex ? '&regex=1' : ''}${opts.case ? '&case=1' : ''}${opts.word ? '&word=1' : ''}`),
+  search: (id, q, opts = {}, signal) => request(`/projects/${id}/search?q=${encodeURIComponent(q)}${opts.regex ? '&regex=1' : ''}${opts.case ? '&case=1' : ''}${opts.word ? '&word=1' : ''}`, { signal }),
 
   // history
   history: (id) => request(`/projects/${id}/history`),

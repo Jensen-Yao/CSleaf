@@ -6,6 +6,8 @@ const os = require('os');
 const { getSettings, WORKSPACE_DIR } = require('../config');
 const { parseLog, parseBlg } = require('../utils/logParser');
 const { inferEngine } = require('../utils/engine');
+const { safePath } = require('./files');
+const { beginPreview, outputBase, validPdf } = require('./texPreview');
 const O = require('./orchestrator');
 const { inspectDocument, fingerprint, settle, exists, run, hashFile } = O;
 
@@ -13,6 +15,7 @@ const IS_WIN = os.platform() === 'win32';
 const ENGINES = ['pdflatex', 'xelatex', 'lualatex', 'latexmk', 'bibtex', 'biber', 'makeindex', 'synctex'];
 
 let detectionCache = null;
+let detectedTexPath = '';
 
 function existsWin(file) {
   try { fs.accessSync(file, fs.constants.X_OK); return true; } catch { return false; }
@@ -46,10 +49,9 @@ function scanDrivesForTexLive() {
   return dirs;
 }
 
-function candidateDirs() {
+function candidateDirs(custom) {
   const home = os.homedir();
   const dirs = [];
-  const custom = (getSettings().texPath || '').trim();
   if (custom) dirs.push(custom);
   if (IS_WIN) {
     dirs.push(
@@ -77,12 +79,14 @@ function candidateDirs() {
 
 /** Locate the TeX distribution. Result is cached until re-detected. */
 function detectTeX(force = false) {
-  if (detectionCache && !force) return detectionCache;
+  const custom = String(getSettings().texPath || '').trim();
+  if (detectionCache && !force && custom === detectedTexPath) return detectionCache;
 
   const found = {};
-  const searchDirs = candidateDirs();
+  const searchDirs = candidateDirs(custom);
   for (const engine of ENGINES) {
-    let bin = which(engine);
+    const preferred = custom && path.join(custom, IS_WIN ? `${engine}.exe` : engine);
+    let bin = preferred && existsWin(preferred) ? preferred : which(engine);
     if (!bin) {
       for (const d of searchDirs) {
         const p = path.join(d, IS_WIN ? `${engine}.exe` : engine);
@@ -117,6 +121,7 @@ function detectTeX(force = false) {
     hasSynctex: !!found.synctex,
     searched: searchDirs,
   };
+  detectedTexPath = custom;
   return detectionCache;
 }
 
@@ -180,98 +185,121 @@ function cancelCompile(projectId) {
   return false;
 }
 
+function previewPath(project, file) {
+  const root = project.mainFile || 'main.tex';
+  const abs = safePath(project, file || `${outputBase(root)}.pdf`);
+  if (!abs || !/\.pdf$/i.test(abs)) return null;
+  const job = runningJobs.get(project.id);
+  if (job?.preview) {
+    const rel = path.relative(job.dir, abs);
+    if (IS_WIN ? rel.toLowerCase() === job.pdfName.toLowerCase() : rel === job.pdfName) return job.preview.pdf;
+  }
+  return validPdf(abs) ? abs : null;
+}
+
+function previewName(project) {
+  return previewPath(project) ? `${outputBase(project.mainFile || 'main.tex')}.pdf` : null;
+}
+
 async function compileProject(project, options, onPhase) {
-  const { rootFile } = options;
+  const rootFile = options.rootFile.replace(/\\/g, '/');
   const compiler = options.compiler || 'latexmk';
   const dir = project.dir;
+  const baseName = outputBase(rootFile);
+  const pdfName = `${baseName}.pdf`;
+  const oldPdf = previewPath(project, pdfName) ? pdfName : null;
+  const unavailable = (reason, message) => ({ ok: false, status: 'failed', reason, message, rootFile, pdf: oldPdf, retainedPdf: !!oldPdf });
+  if (!exists(safePath(project, rootFile))) return unavailable('missing-source', `The main file "${rootFile}" was not found.`);
+  if (runningJobs.has(project.id)) return unavailable('busy', 'A compile is already running.');
   const settings = getSettings();
   const det = detectTeX();
   if (!det.available) {
-    return { ok: false, reason: 'no-tex', message: 'No TeX distribution found. Install TinyTeX / MiKTeX / TeX Live and restart CSleaf.' };
+    return unavailable('no-tex', 'No TeX distribution found. Install TinyTeX / MiKTeX / TeX Live and restart CSleaf.');
   }
 
-  // cancel any in-flight compile for this project
-  cancelCompile(project.id);
   const shellEscape = !!(project.options && project.options.shellEscape);
   // only shell-escape can start something long-lived under the engine; see orchestrator.killTree
-  const job = { cancelled: false, proc: null, timedOut: false, tree: shellEscape };
+  const job = { dir, pdfName, cancelled: false, proc: null, timedOut: false, tree: shellEscape };
   runningJobs.set(project.id, job);
 
   const startedAt = Date.now();
-  const baseName = path.basename(rootFile, path.extname(rootFile));
   const logFile = path.join(dir, `${baseName}.log`);
-  const pdfFile = path.join(dir, `${baseName}.pdf`);
+  const pdfFile = path.join(dir, pdfName);
   // guard against a corrupted setting (older builds multiplied it on every save)
   const timeoutMs = Math.min(Math.max(Number(settings.timeoutMs) || 120000, 10000), 600000);
   const emit = (phase, message, data) => { if (!job.cancelled && onPhase) onPhase(phase, message, data); };
+  const currentSyncHash = () => hashFile(path.join(dir, `${baseName}.synctex.gz`)) || hashFile(path.join(dir, `${baseName}.synctex`));
+  let published = false;
 
-  // ---- one pass over the project tells us the engine and whether anything changed ----
-  // (the fingerprint is computed without the engine first; the engine is mixed in below)
-  const last = readBuildRecord(dir, baseName);
-  const { print: inputPrint, toolPrint, sources } = fingerprint(dir, rootFile, last && last.outputs);
-  const info = inspectDocument(dir, rootFile);
-  let engine = compiler;
-  let useLatexmk = false;
-  if (compiler === 'latexmk') {
-    // "latexmk" means "you pick": the engine the document needs, plus our own pass logic.
-    // Fall back to the real latexmk only when the user opted into shell-escape (its
-    // dependency tracking is worth the startup cost there).
-    engine = inferEngine('latexmk', info.root, sources);
-    if (info.engineHint && ['pdflatex', 'xelatex', 'lualatex'].includes(info.engineHint)) engine = info.engineHint;
-    if (!det.engines[engine]) engine = det.engines.xelatex ? 'xelatex' : (det.engines.lualatex ? 'lualatex' : 'pdflatex');
-    useLatexmk = shellEscape && det.hasLatexmk;
-  } else if (['pdflatex', 'xelatex', 'lualatex'].includes(compiler)) {
-    if (!det.engines[compiler]) {
-      runningJobs.delete(project.id);
-      return { ok: false, reason: 'no-engine', message: `${compiler} not found in the detected TeX distribution.` };
-    }
-  } else {
-    engine = det.engines.xelatex ? 'xelatex' : 'pdflatex';
-  }
-  const print = mixEngine(inputPrint, engine);
-
-  // ---- skip when nothing the compiler reads has changed ----
-  // A record file next to the PDF ties one successful build to the exact source state that
-  // produced it. Checking the record — not just a fingerprint — is what makes this safe:
-  //   • restoring an older version changes the sources, so the fingerprint differs from the
-  //     last build's even though those bytes were built once before;
-  //   • a truncated or replaced PDF has the wrong size and is rebuilt;
-  //   • the record survives a server restart (an in-memory cache would not);
-  //   • the SyncTeX file is part of the build's output (source↔PDF jumping), so a compile
-  //     whose .synctex.gz was cleaned away does not count as up to date;
-  //   • a build with errors is never up to date: its fix may lie outside the project.
-  const pdfStat = exists(pdfFile) ? fs.statSync(pdfFile) : null;
-  const synctexFile = path.join(dir, `${baseName}.synctex.gz`);
-  const upToDate = !options.force && last && last.ok !== false && last.print === print && pdfStat
-    && pdfStat.size > 0 && pdfStat.size === last.pdfSize && last.at >= pdfStat.mtimeMs - 2
-    && (det.hasSynctex ? exists(synctexFile) : true);
-  if (upToDate) {
-    runningJobs.delete(project.id);
-    emit('done', 'unchanged');
-    return { ...last.result, skipped: true, elapsed: Date.now() - startedAt, passes: ['skipped'] };
-  }
-
-  let lastOut = '';
-  let passes = [];
-  let produced = [];     // what this build wrote, for the record (so it is never mistaken for an input)
-  let failure = null;    // the engine could not be started at all
-  let fatal = false;     // the engine ran but produced no PDF
   try {
+    // ---- one pass over the project tells us the engine and whether anything changed ----
+    // (the fingerprint is computed without the engine first; the engine is mixed in below)
+    const last = readBuildRecord(dir, baseName);
+    const { print: inputPrint, toolPrint, sources } = fingerprint(dir, rootFile, last?.outputs, generatedPdfs(dir, baseName));
+    const info = inspectDocument(dir, rootFile);
+    let engine = compiler;
+    let useLatexmk = false;
+    if (compiler === 'latexmk') {
+      // "latexmk" means "you pick": the engine the document needs, plus our own pass logic.
+      // Fall back to the real latexmk only when the user opted into shell-escape (its
+      // dependency tracking is worth the startup cost there).
+      engine = inferEngine('latexmk', info.root, sources);
+      if (info.engineHint && ['pdflatex', 'xelatex', 'lualatex'].includes(info.engineHint)) engine = info.engineHint;
+      if (!det.engines[engine]) engine = det.engines.xelatex ? 'xelatex' : (det.engines.lualatex ? 'lualatex' : 'pdflatex');
+      useLatexmk = shellEscape && det.hasLatexmk;
+    } else if (['pdflatex', 'xelatex', 'lualatex'].includes(compiler)) {
+      if (!det.engines[compiler]) {
+        return unavailable('no-engine', `${compiler} not found in the detected TeX distribution.`);
+      }
+    } else {
+      engine = det.engines.xelatex ? 'xelatex' : 'pdflatex';
+    }
+    const engineBin = det.engines[engine] || engine;
+    const identity = JSON.stringify([rootFile, engineBin, useLatexmk ? det.engines.latexmk : null, det.version, shellEscape]);
+    const print = mixEngine(inputPrint, identity);
+
+    // ---- skip when nothing the compiler reads has changed ----
+    // A record file next to the PDF ties one successful build to the exact source state that
+    // produced it. Checking the record — not just a fingerprint — is what makes this safe:
+    //   • restoring an older version changes the sources, so the fingerprint differs from the
+    //     last build's even though those bytes were built once before;
+    //   • a truncated or replaced PDF no longer matches its previous digest;
+    //   • the record survives a server restart (an in-memory cache would not);
+    //   • the SyncTeX file is part of the build's output (source↔PDF jumping), so a compile
+    //     whose .synctex.gz was cleaned away does not count as up to date;
+    //   • a build with errors is never up to date: its fix may lie outside the project.
+    const upToDate = !options.force && last?.ok && last.print === print && last.pdfHash && hashFile(pdfFile) === last.pdfHash
+      && (!det.hasSynctex || (last.synctexHash && currentSyncHash() === last.synctexHash));
+    if (upToDate) {
+      emit('done', 'unchanged');
+      return { ...last.result, skipped: true, elapsed: Date.now() - startedAt, passes: ['skipped'] };
+    }
+
+    let lastOut = '';
+    let passes = [];
+    let produced = [];     // what this build wrote, for the record (so it is never mistaken for an input)
+    let failure = null;    // the engine could not be started at all
+    let fatal = false;     // the engine ran but produced no PDF
+    let exitCode = 0;
+    job.preview = beginPreview(dir, baseName);
+    clearBuildRecord(dir, baseName);
+    const rootArg = `./${rootFile}`;
+    const jobArg = `-jobname=${baseName}`;
     emit('starting', engine);
     if (useLatexmk) {
       // real latexmk (only with shell-escape): unchanged behaviour from earlier versions
       const flag = engine === 'xelatex' ? '-xelatex' : engine === 'lualatex' ? '-lualatex' : '-pdf';
       try { fs.rmSync(logFile, { force: true }); } catch { /* nothing to remove */ }
-      const r = await runPass(det.engines.latexmk, ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', flag, '-shell-escape', rootFile], dir, timeoutMs, (c) => { job.proc = c; });
+      const r = await runPass(det.engines.latexmk, ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', flag, '-shell-escape', jobArg, ...(options.force ? ['-g'] : []), rootArg], dir, timeoutMs, (c) => { job.proc = c; });
       lastOut = r.out;
+      exitCode = r.code;
       passes = ['latexmk'];
       job.timedOut = r.timedOut;
       produced = O.readRecorder(dir, baseName).outputs;
       // latexmk itself could not run: no log was written
       if (!exists(logFile) && !job.timedOut) failure = (r.out || 'latexmk did not run').split('\n')[0];
     } else {
-      const engineBin = det.engines[engine] || engine;
-      const engineArgs = ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', '-recorder', ...(shellEscape ? ['-shell-escape'] : []), rootFile];
+      const engineArgs = ['-interaction=nonstopmode', '-file-line-error', '-synctex=1', '-recorder', jobArg, ...(shellEscape ? ['-shell-escape'] : []), rootArg];
       const env = spawnEnv();
       // One time budget for the whole compile, passes and tools alike — that is what the
       // timeout setting promises. (A per-pass budget would let six passes take six times it.)
@@ -300,9 +328,11 @@ async function compileProject(project, options, onPhase) {
       produced = out.produced;
       job.timedOut = out.timedOut;
       fatal = out.fatal;
+      exitCode = out.code;
       if (fatal && out.error) failure = out.error;
     }
-    if (job.cancelled) return { ok: false, reason: 'cancelled' };
+    const retainedPdf = !!job.preview.pdf;
+    if (job.cancelled) return { ok: false, reason: 'cancelled', rootFile, pdf: retainedPdf ? pdfName : null, retainedPdf };
     const elapsed = Date.now() - startedAt;
 
     if (failure) {
@@ -310,7 +340,7 @@ async function compileProject(project, options, onPhase) {
       clearBuildRecord(dir, baseName);
       return {
         ok: false, status: 'failed', reason: 'engine-failed', message: failure.split('\n')[0].slice(0, 300),
-        elapsed, engine, pdf: null, passes, timedOut: false,
+        elapsed, engine, rootFile, pdf: retainedPdf ? pdfName : null, retainedPdf, passes, timedOut: false,
         log: { errors: [], warnings: [], missingFiles: [], badBoxes: { overfull: 0, underfull: 0 }, pages: 0 },
         output: lastOut.split('\n').slice(-150).join('\n'),
       };
@@ -343,6 +373,7 @@ async function compileProject(project, options, onPhase) {
     } catch { /* no bibliography run */ }
     parsed.warnings = parsed.warnings.filter((w, i, arr) =>
       !(w.kind === 'undefined-summary' && arr.some((x) => x.kind === 'undefined-ref' || x.kind === 'undefined-citation')));
+    const pdfExists = validPdf(pdfFile);
     if (job.timedOut) {
       // the log of an interrupted run usually holds no error at all; without this the panel
       // would be empty and, with an older PDF on disk, the build would even read as a success
@@ -350,28 +381,32 @@ async function compileProject(project, options, onPhase) {
         level: 'error', kind: 'timeout', file: rootFile, line: null, page: null, col: null, endCol: null,
         message: `Compile stopped: it exceeded the ${Math.round(timeoutMs / 1000)} s limit.`,
       });
-    } else if (fatal && parsed.errors.length === 0) {
+    } else if ((fatal || !pdfExists || exitCode !== 0) && parsed.errors.length === 0) {
       // the engine stopped without a PDF and left nothing parseable; silence would read as success
       parsed.errors.push({
         level: 'error', kind: 'fatal', file: rootFile, line: null, page: null, col: null, endCol: null,
-        message: 'The engine stopped without producing a PDF (see the raw output below).',
+        message: pdfExists ? `The engine exited with status ${exitCode} (see the raw output below).`
+          : 'The engine stopped without producing a complete PDF (see the raw output below).',
       });
     }
 
-    const pdfExists = exists(pdfFile);
+    const ok = pdfExists && !fatal && !job.timedOut && exitCode === 0 && parsed.errors.length === 0;
+    published = ok || (pdfExists && !fatal && !job.timedOut && !retainedPdf);
     const result = {
-      ok: pdfExists && parsed.errors.length === 0,
-      status: job.timedOut ? 'timeout' : !pdfExists ? 'failed' : parsed.errors.length === 0 ? 'success' : 'success-with-errors',
+      ok,
+      status: job.timedOut ? 'timeout' : ok ? 'success' : published ? 'success-with-errors' : 'failed',
       elapsed,
       engine,
-      pdf: pdfExists ? path.basename(pdfFile) : null,
+      rootFile,
+      pdf: published || retainedPdf ? pdfName : null,
+      retainedPdf: !published && retainedPdf,
       log: parsed,
       passes,
       timedOut: !!job.timedOut,
       output: (lastOut || '').split('\n').slice(-150).join('\n'),
     };
     sourceCache.clear();
-    if (pdfExists && !job.timedOut) {
+    if (published) {
       // Remember this build so an unchanged project can skip the next compile — unless the
       // build has errors. Those are always re-run: the fix is often outside the project
       // (a package installed, a font added), and then the sources did not change at all.
@@ -387,13 +422,12 @@ async function compileProject(project, options, onPhase) {
         const h = hashFile(path.join(dir, rel));
         if (h) outputs[rel] = h;
       }
-      writeBuildRecord(dir, baseName, { print, toolPrint, ok: result.ok, pdfSize: fs.statSync(pdfFile).size, at: Date.now(), outputs, result: { ...result, elapsed: 0 } });
-    } else {
-      clearBuildRecord(dir, baseName);
+      writeBuildRecord(dir, baseName, { print, toolPrint, ok, pdfHash: hashFile(pdfFile), synctexHash: currentSyncHash(), outputs, result: { ...result, elapsed: 0 } });
     }
     return result;
   } finally {
-    runningJobs.delete(project.id);
+    try { job.preview?.finish(published); }
+    finally { runningJobs.delete(project.id); }
   }
 }
 
@@ -414,6 +448,18 @@ const BUILD_RECORD_PREFIX = '.csleaf-build-';
 const BUILD_RECORD_SUFFIX = '.json';
 
 function buildRecordFile(dir, base) { return path.join(dir, `${BUILD_RECORD_PREFIX}${base}${BUILD_RECORD_SUFFIX}`); }
+
+function generatedPdfs(dir, base) {
+  const activePdf = `${base}.pdf`;
+  const inputs = new Set(O.readRecorder(dir, base).inputs);
+  const names = [activePdf];
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.startsWith(BUILD_RECORD_PREFIX) || !file.endsWith(BUILD_RECORD_SUFFIX)) continue;
+    const pdf = file.slice(BUILD_RECORD_PREFIX.length, -BUILD_RECORD_SUFFIX.length) + '.pdf';
+    if (pdf !== activePdf && !inputs.has(pdf)) names.push(pdf);
+  }
+  return names;
+}
 
 function readBuildRecord(dir, base) {
   try {
@@ -450,7 +496,9 @@ function invalidateBuild(projectOrId) {
 function synctexView(project, pdfName, file, line, col) {
   const det = detectTeX();
   if (!det.hasSynctex) return { available: false };
-  const args = ['view', '-i', `${line}:${col || 0}:${file}`, '-o', path.join(project.dir, pdfName)];
+  const pdf = previewPath(project, pdfName);
+  if (!pdf) return { available: true, match: false };
+  const args = ['view', '-i', `${line}:${col || 0}:${file}`, '-o', pdf];
   const out = require('child_process').spawnSync(det.engines.synctex, args, {
     cwd: project.dir, env: spawnEnv(), encoding: 'utf8', timeout: 10000, windowsHide: true,
   });
@@ -479,7 +527,9 @@ function synctexView(project, pdfName, file, line, col) {
 function synctexEdit(project, pdfName, page, x, y) {
   const det = detectTeX();
   if (!det.hasSynctex) return { available: false };
-  const args = ['edit', '-o', `${page}:${x}:${y}:${path.join(project.dir, pdfName)}`];
+  const pdf = previewPath(project, pdfName);
+  if (!pdf) return { available: true, match: false };
+  const args = ['edit', '-o', `${page}:${x}:${y}:${pdf}`];
   const out = require('child_process').spawnSync(det.engines.synctex, args, {
     cwd: project.dir, env: spawnEnv(), encoding: 'utf8', timeout: 10000, windowsHide: true,
   });
@@ -504,5 +554,5 @@ function synctexEdit(project, pdfName, page, x, y) {
 
 module.exports = {
   detectTeX, compileProject, isCompiling, cancelCompile, invalidateBuild,
-  synctexView, synctexEdit,
+  previewName, previewPath, synctexView, synctexEdit,
 };

@@ -1,133 +1,109 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../lib/store';
-import { CheckIcon, CloseIcon, ChevronIcon } from './Icons.jsx';
+import { CheckIcon, CloseIcon, LightbulbIcon } from './Icons.jsx';
 
-const LS_KEY = 'csleaf.onboardingDismissed';
+const DISMISSED_KEY = 'csleaf.onboardingDismissed';
 export const HELP_SEEN_KEY = 'csleaf.helpSeen';
 export const COMPILED_KEY = 'csleaf.compiledOnce';
 
-/**
- * First-run checklist on the home page. It reads the real state of the machine
- * and tells the user the one next thing worth doing; each step links to the
- * matching help page. Dismissed permanently; lives inside HomePage.
- */
+function hasFlag(key) {
+  try { return localStorage.getItem(key) === '1'; }
+  catch { return false; }
+}
+
 export default function Onboarding() {
+  const lang = useStore(s => s.lang);
   const tr = useStore(s => s.tr);
   const texInfo = useStore(s => s.texInfo);
   const projects = useStore(s => s.projects);
+  const projectsReady = useStore(s => s.projectCatalog.phase === 'ready');
+  const modal = useStore(s => s.modal);
   const openHelp = useStore(s => s.openHelp);
-  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(LS_KEY) === '1'; } catch { return false; } });
-  const [helpSeen, setHelpSeen] = useState(() => { try { return localStorage.getItem(HELP_SEEN_KEY) === '1'; } catch { return false; } });
-  const [compiledOnce, setCompiledOnce] = useState(() => { try { return localStorage.getItem(COMPILED_KEY) === '1'; } catch { return false; } });
+  const [dismissed, setDismissed] = useState(() => hasFlag(DISMISSED_KEY));
+  const [helpSeen, setHelpSeen] = useState(() => hasFlag(HELP_SEEN_KEY));
+  const [compiled, setCompiled] = useState(() => hasFlag(COMPILED_KEY));
 
-  // "has compiled at least once" is recorded by the store after a successful compile
   useEffect(() => {
-    const check = () => { try { if (localStorage.getItem(COMPILED_KEY) === '1') setCompiledOnce(true); } catch { /* ignore */ } };
-    check();
-    window.addEventListener('focus', check);
+    if (modal === 'help') setHelpSeen(true);
+  }, [modal]);
+  useEffect(() => {
+    const check = () => setCompiled(hasFlag(COMPILED_KEY));
     window.addEventListener('csleaf:compiled', check);
-    return () => { window.removeEventListener('focus', check); window.removeEventListener('csleaf:compiled', check); };
+    return () => window.removeEventListener('csleaf:compiled', check);
   }, []);
 
-  // opening help from here counts as "done" for that step
-  const openHelpAndMark = (id) => {
-    try { localStorage.setItem(HELP_SEEN_KEY, '1'); } catch { /* ignore */ }
-    setHelpSeen(true);
-    openHelp(id);
-  };
-
-  const steps = buildSteps({ texInfo, projects, compiledOnce, helpSeen, tr, openHelpAndMark });
-  const doneCount = steps.filter((s) => s.done).length;
-  useEffect(() => {
-    if (dismissed) return;
-    if (doneCount === steps.length) {
-      const t = setTimeout(() => dismiss(), 1500);
-      return () => clearTimeout(t);
-    }
-    return undefined;
-  }, [doneCount, steps.length, dismissed]);
-
-  if (dismissed) return null;
-  function dismiss() {
-    try { localStorage.setItem(LS_KEY, '1'); } catch { /* ignore */ }
-    setDismissed(true);
-  }
-
-  const next = steps.find((s) => !s.done);
-  return (
-    <div className="onboarding" data-done={doneCount}>
-      <div className="ob-head">
-        <div className="ob-title">
-          <span className="ob-spark">🌿</span>
-          {doneCount === steps.length ? tr('一切就绪，开始写作吧！', 'All set — happy writing!') : tr('欢迎使用 CSleaf', 'Welcome to CSleaf')}
-        </div>
-        <div className="ob-progress" title={`${doneCount}/${steps.length}`}>
-          <span style={{ width: `${(doneCount / steps.length) * 100}%` }} />
-        </div>
-        <button className="icon-btn" style={{ width: 26, height: 26 }} title={tr('不再显示', 'Do not show again')} onClick={dismiss}><CloseIcon width={12} height={12} /></button>
-      </div>
-      <ol className="ob-steps">
-        {steps.map((s) => (
-          <li key={s.id} className={`${s.done ? 'done' : ''} ${s === next ? 'next' : ''}`}>
-            <span className="ob-check">{s.done ? <CheckIcon width={12} height={12} /> : <span className="ob-num">{steps.indexOf(s) + 1}</span>}</span>
-            <div className="ob-text">
-              <div className="ob-label">{s.title}</div>
-                  {!s.done && s.hint && <div className="ob-hint">{s.hint}</div>}
-            </div>
-            {!s.done && (
-              <button className="btn small primary" onClick={s.action}>
-                {s.cta}<ChevronIcon width={11} height={11} style={{ transform: 'rotate(-90deg)' }} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
-      <div className="ob-foot">
-        <button className="btn small ghost" onClick={() => openHelpAndMark('quickstart')}>
-          {tr('📖 阅读《5 分钟上手》', '📖 Read "First 5 minutes"')}
-        </button>
-        <button className="btn small ghost" onClick={dismiss}>{tr('跳过', 'Skip')}</button>
-      </div>
-    </div>
-  );
-}
-
-function buildSteps({ texInfo, projects, compiledOnce, helpSeen, tr, openHelpAndMark }) {
-  return [
+  const steps = [
     {
       id: 'tex',
-      title: tr('准备 TeX 发行版', 'Get a TeX distribution'),
-      hint: texInfo?.available
-        ? tr(`已检测到 ${texInfo.distro}，可以直接编译。`, `Detected ${texInfo.distro}; you can compile right away.`)
-        : tr('编译 PDF 需要本机安装 TeX Live / MiKTeX / TinyTeX。', 'Compiling needs TeX Live, MiKTeX or TinyTeX on this computer.'),
+      label: tr('准备 TeX 发行版', 'Set up a TeX distribution'),
+      hint: tr('安装 TeX 后，就能在本机把 LaTeX 编译成 PDF。', 'Install TeX to compile LaTeX into PDF on this computer.'),
       done: !!texInfo?.available,
-      cta: tr('安装指引', 'Install guide'),
-      action: () => openHelpAndMark('install-tex'),
+      available: !!texInfo,
+      action: () => openHelp('install-tex'),
+      button: tr('安装指南', 'Installation guide'),
     },
     {
       id: 'project',
-      title: tr('创建第一个项目', 'Create your first project'),
-      hint: tr('从 19 套模板中选择，每套都能先看编译预览。', 'Choose from 19 templates, each with a live compiled preview.'),
+      label: tr('创建首个项目', 'Create your first project'),
+      hint: tr('选一个模板，即可看到可编辑的 LaTeX 源码。', 'Choose a template to start with editable LaTeX source.'),
       done: projects.length > 0,
-      cta: tr('新建项目', 'New project'),
+      available: projectsReady,
       action: () => useStore.getState().openModal('newproject'),
+      button: tr('新建项目', 'New project'),
     },
     {
       id: 'compile',
-      title: tr('按 Ctrl+Enter 编译，右侧查看 PDF', 'Press Ctrl+Enter to compile, see the PDF on the right'),
-      hint: tr('编辑后自动保存并自动编译。', 'Edits autosave and recompile on their own.'),
-      done: projects.length > 0 && compiledOnce,
-      cta: tr('打开项目', 'Open project'),
-      action: async () => { const p = useStore.getState().projects[0]; if (p) useStore.getState().openProject(p.id); },
+      label: tr('编译并查看 PDF', 'Compile and view the PDF'),
+      hint: tr('打开项目，按 Ctrl+Enter，切换到 PDF 查看结果。', 'Open a project, press Ctrl+Enter, and select PDF to view the result.'),
+      done: compiled,
+      available: !!texInfo?.available && projects.length > 0,
+      action: () => useStore.getState().openProject(projects[0].id),
+      button: tr('打开项目', 'Open a project'),
     },
     {
       id: 'help',
-      title: tr('随时按 F1 打开帮助', 'Press F1 for help any time'),
-      hint: tr('排错、编译器选择、协作、AI —— 都有图文说明。', 'Troubleshooting, compilers, collaboration, AI — all documented.'),
+      label: tr('查看使用帮助', 'Find help when you need it'),
+      hint: tr('按 F1 可打开帮助中心。', 'Press F1 to open the Help Center.'),
       done: helpSeen,
-      cta: tr('打开帮助', 'Open help'),
-      action: () => openHelpAndMark('interface'),
+      available: true,
+      action: () => openHelp('quickstart'),
+      button: tr('快速上手', 'Quick start'),
     },
   ];
+  const done = steps.filter(step => step.done).length;
+  const next = steps.find(step => !step.done && step.available);
+  if (dismissed || !next) return null;
+
+  function dismiss() {
+    try { localStorage.setItem(DISMISSED_KEY, '1'); } catch { /* browsing storage unavailable */ }
+    setDismissed(true);
+  }
+
+  return (
+    <aside className="library-guide" lang={lang} aria-labelledby="library-guide-title">
+      <div className="library-guide-head">
+        <LightbulbIcon width={16} height={16} />
+        <h2 id="library-guide-title">{tr('快速上手', 'Getting started')}</h2>
+        <span className="library-guide-count">{tr(done + '/' + steps.length + ' 已完成', done + '/' + steps.length + ' completed')}</span>
+        <button type="button" className="icon-btn" title={tr('不再显示引导', 'Dismiss getting started')} onClick={dismiss}><CloseIcon /></button>
+      </div>
+      <div className="library-guide-next">
+        <div><strong>{next.label}</strong><p>{next.hint}</p></div>
+        <button type="button" className="btn small" onClick={next.action}>{next.button}</button>
+      </div>
+      <details>
+        <summary>{tr('查看全部步骤', 'View all steps')}</summary>
+        <ul>
+          {steps.map(step => (
+            <li key={step.id} className={step.done ? 'done' : undefined}>
+              {step.done && <CheckIcon width={13} height={13} />}
+              <span>{step.label}</span>
+              {step.done && <span className="library-guide-status">{tr('已完成', 'Complete')}</span>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </aside>
+  );
 }
 

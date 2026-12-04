@@ -29,6 +29,7 @@
     "build": "npm run build --prefix web",
     "start": "node server/index.js",
     "dev": "node server/index.js --dev",
+    "test": "node --test",
     "build:manual": "node scripts/build-manual.mjs"
   },
   "dependencies": {

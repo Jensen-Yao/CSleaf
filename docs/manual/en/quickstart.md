@@ -10,7 +10,7 @@ CSleaf edits and calls a compiler; typesetting needs a TeX distribution on your 
 
 ### Step 2: create a project
 
-1. Click **New project** on the home page, or open the **Templates** tab.
+1. Click **New project** on the home page or find a starting point in **Templates**. Search existing projects by name, template or main file.
 2. Enter a name and pick a template. Not sure? Choose **Academic article** or **Chinese article**.
 3. Every template opens to a **live compiled preview** with a description before you commit.
 

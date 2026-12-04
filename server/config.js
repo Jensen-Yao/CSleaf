@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 
 const ROOT = path.resolve(__dirname, '..');
-const WORKSPACE_DIR = process.env.CSLEAF_WORKSPACE || path.join(ROOT, 'workspace');
+const WORKSPACE_DIR = path.resolve(process.env.CSLEAF_WORKSPACE || path.join(ROOT, 'workspace'));
 const TEMPLATES_DIR = path.join(ROOT, 'templates');
 const WEB_DIST = path.join(ROOT, 'web', 'dist');
 const SETTINGS_FILE = path.join(WORKSPACE_DIR, 'settings.json');

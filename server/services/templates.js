@@ -8,7 +8,6 @@ const path = require('path');
 const crypto = require('crypto');
 const AdmZip = require('adm-zip');
 const { TEMPLATES_DIR, WORKSPACE_DIR, BUILD_ARTIFACTS } = require('../config');
-const tex = require('./tex');
 
 const CUSTOM_DIR = path.join(WORKSPACE_DIR, '.my-templates');
 const PREVIEW_DIR = path.join(WORKSPACE_DIR, '.preview-cache');
@@ -126,7 +125,8 @@ async function previewPdf(id) {
     fs.mkdirSync(work, { recursive: true });
     copyTemplateDir(dir, work);
     const compiler = t.compiler || 'latexmk';
-    const result = await tex.compileProject(
+    const { compileProject } = require('./tex');
+    const result = await compileProject(
       { id: `tpl-preview-${sid}`, dir: work },
       { rootFile: t.mainFile || 'main.tex', compiler },
       null,

@@ -30,7 +30,7 @@ export const RefreshIcon = (p) => <I {...p}><path d="M3 12a9 9 0 0 1 15.5-6.4L21
 export const ZoomInIcon = (p) => <I {...p}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></I>;
 export const ZoomOutIcon = (p) => <I {...p}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></I>;
 export const ArrowLeftIcon = (p) => <I {...p}><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></I>;
-export const ArrowRightIcon = (p) => <I {...p}><path d="m5 12 7 7 7-7"/><path d="M12 5v14"/></I>;
+export const ArrowRightIcon = (p) => <I {...p}><path d="m12 5 7 7-7 7"/><path d="M5 12h14"/></I>;
 export const CrosshairIcon = (p) => <I {...p}><circle cx="12" cy="12" r="9"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></I>;
 export const TerminalIcon = (p) => <I {...p}><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></I>;
 export const AlertIcon = (p) => <I {...p}><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></I>;

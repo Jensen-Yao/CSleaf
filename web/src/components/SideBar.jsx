@@ -6,11 +6,11 @@ import AiPanel from './AiPanel.jsx';
 import HistoryPanel from './HistoryPanel.jsx';
 import {
   FileIcon, FolderIcon, ChevronIcon, FilePlusIcon, FolderPlusIcon, UploadIcon,
-  ListIcon, BibIcon, TrashIcon, EditIcon, DownloadIcon, CloseIcon, HistoryIcon, SparklesIcon, LinkIcon,
+  ListIcon, BibIcon, TrashIcon, EditIcon, DownloadIcon, CloseIcon, HistoryIcon, SparklesIcon, LinkIcon, MaximizeIcon, MinimizeIcon,
 } from './Icons.jsx';
 import HelpButton from './HelpButton.jsx';
 
-export default function SideBar() {
+export default function SideBar({ onClose }) {
   const tab = useStore(s => s.sidebarTab);
   const setTab = useStore(s => s.setSidebarTab);
   const t = useStore(s => s.t);
@@ -28,15 +28,20 @@ export default function SideBar() {
     <>
       <div className="sidebar-tabs">
         {tabs.map(({ id, label, Icon }) => (
-          <button key={id} className={`sidebar-tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)} title={label}>
+          <button key={id} className={`sidebar-tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}
+            title={label} aria-label={id === 'ai' ? tr('AI 助手', 'AI assistant') : label} aria-pressed={tab === id}>
             <Icon width={14} height={14} /> {tab === id && <span className="sidebar-tab-label">{label}</span>}
           </button>
         ))}
         <HelpButton context={HELP_FOR_TAB[tab] || 'interface'} size={13} className="sidebar-help" />
-        <button className="icon-btn sidebar-max" title={maximized ? tr('还原', 'Restore') : tr('最大化侧栏', 'Maximize sidebar')}
-          onClick={() => useStore.getState().toggleMaximize('sidebar')}>
-          {maximized ? <CloseIcon width={12} height={12} /> : <span style={{ fontSize: 11 }}>⤢</span>}
-        </button>
+        {onClose ? (
+          <button className="icon-btn sidebar-max" title={tr('关闭侧栏', 'Close sidebar')} onClick={onClose}><CloseIcon width={14} height={14} /></button>
+        ) : (
+          <button className="icon-btn sidebar-max" title={maximized ? tr('还原侧栏', 'Restore sidebar') : tr('最大化侧栏', 'Maximize sidebar')}
+            onClick={() => useStore.getState().toggleMaximize('sidebar')}>
+            {maximized ? <MinimizeIcon width={14} height={14} /> : <MaximizeIcon width={14} height={14} />}
+          </button>
+        )}
       </div>
       <div className="sidebar-content">
         {tab === 'files' && <FileTreePanel />}
@@ -250,7 +255,7 @@ function StarIcon(p) {
 function OutlinePanel() {
   const tabs = useStore(s => s.tabs);
   const activePath = useStore(s => s.activePath);
-  const openFile = useStore(s => s.openFile);
+  const goToSource = useStore(s => s.goToSource);
   const t = useStore(s => s.t);
 
   const activeTab = tabs.find(tb => tb.path === activePath);
@@ -261,15 +266,11 @@ function OutlinePanel() {
   return (
     <div>
       {items.map((it, i) => (
-        <div key={i} className={`outline-item lv${Math.min(it.level, 4)}`}
-          onClick={() => {
-            openFile(activePath, true).then(() => {
-              window.dispatchEvent(new CustomEvent('csleaf:reveal-line', { detail: it.line }));
-            });
-          }}>
+        <button type="button" key={i} className={`outline-item lv${Math.min(it.level, 4)}`}
+          onClick={() => goToSource(activePath, it.line)}>
           <span className="s"><span className="kind">{it.label}</span> · L{it.line}</span>
           <span className="t">{it.title}</span>
-        </div>
+        </button>
       ))}
     </div>
   );

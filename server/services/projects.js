@@ -71,30 +71,29 @@ function getProject(projectId) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return null;
   const meta = readMeta(dir);
   if (!meta || meta.id !== projectId) return null;
-  return { id: projectId, dir, ...meta };
+  return { ...meta, id: projectId, dir };
 }
 
 function findMainTex(dir) {
   // prefer a top-level file with \documentclass; fall back to any .tex with one
-  const top = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.tex'));
+  const top = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && /\.tex$/i.test(e.name));
   for (const e of top) {
     try {
       if (fs.readFileSync(path.join(dir, e.name), 'utf8').includes('\\documentclass')) return e.name;
     } catch {}
   }
-  if (top.length) return top[0].name;
   // search one level of subfolders
-  const subdirs = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory());
+  const subdirs = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory() && !e.name.startsWith('.'));
   for (const sd of subdirs) {
     try {
-      for (const e of fs.readdirSync(path.join(dir, sd.name))) {
-        if (e.endsWith('.tex') && fs.readFileSync(path.join(dir, sd.name, e), 'utf8').includes('\\documentclass')) {
-          return path.join(sd.name, e).replace(/\\/g, '/');
+      for (const e of fs.readdirSync(path.join(dir, sd.name), { withFileTypes: true })) {
+        if (e.isFile() && /\.tex$/i.test(e.name) && fs.readFileSync(path.join(dir, sd.name, e.name), 'utf8').includes('\\documentclass')) {
+          return `${sd.name}/${e.name}`;
         }
       }
     } catch {}
   }
-  return null;
+  return top[0]?.name || null;
 }
 
 function createProject({ name, template = 'blank', compiler }) {

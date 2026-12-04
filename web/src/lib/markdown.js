@@ -40,11 +40,11 @@ marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
 marked.use({ gfm: true, breaks: false });
 
 /** Render markdown to a sanitised HTML string. */
-export function renderMarkdown(md) {
+export function renderMarkdown(md, { allowImages = true } = {}) {
   const raw = marked.parse(String(md ?? ''), { async: false });
   const clean = DOMPurify.sanitize(raw, {
     ADD_ATTR: ['target', 'rel', 'data-line', 'aria-hidden'],
-    FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'object', 'embed'],
+    FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'object', 'embed', ...(allowImages ? [] : ['img', 'picture', 'source', 'video', 'audio'])],
     FORBID_ATTR: ['onerror', 'onload', 'onclick'],
   });
   return postProcess(clean);

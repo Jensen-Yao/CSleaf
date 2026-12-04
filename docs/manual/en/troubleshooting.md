@@ -8,13 +8,12 @@
 
 - Check the status bar for a TeX distribution; if absent, [install one](install-tex.md).
 - Is **Main file** the one containing `\documentclass`?
-- A request made while a compile runs is queued and runs as soon as it finishes — watch the status bar.
+- Use Build options → Queue rebuild, or press `Ctrl+Shift+Enter` during a build. The queued rebuild runs when the active one finishes.
 
 ### The PDF preview is empty or stale
 
 - With errors present the PDF may be the previous one — fix the first error.
 - "Up to date" in the status bar means the sources have not changed since the last compile. If you are sure they did, press `Ctrl+Shift+Enter` to rebuild.
-- Click the refresh button in the PDF toolbar.
 - Blank pages or Unicode errors for Chinese: switch the compiler to `xelatex`.
 
 ### The compile was killed by the timeout

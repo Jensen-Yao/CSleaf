@@ -6,11 +6,11 @@
 
 ### Browse and use
 
-Open the **Templates** tab on the home page. Click a card to open its **detail page**: the first pages compiled for real, a description, its files and source. Click **Use this template**, name the project, done.
+Open **Templates** to search by keyword or filter by built-in and personal templates. Open a template to see the first pages of its compiled PDF and browse its text source files. Select **Use this template** and name the new project.
 
 ### Save a project as your template
 
-On the home page, hover a project card and click the bookmark icon. The name may be `name | description`. It then appears at the top of the gallery with a **Mine** badge and works like any built-in.
+Select the bookmark icon on a project card to save it as a template. The name can include a description in the format `name | description`. Find it under **My templates** in **Templates**.
 
 ### Import a template from ZIP
 

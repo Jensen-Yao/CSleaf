@@ -8,7 +8,7 @@ Collaboration happens **on your LAN**: your computer is the host; co-authors ope
 
 ### Start sharing
 
-1. Open the project and click **Share** in the top bar.
+1. Open the project and select **LAN collaboration** from **More actions**.
 2. Choose **Can edit** or **View only**.
 3. Send the link, or let them scan the QR code.
 

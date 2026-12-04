@@ -4,7 +4,7 @@ import * as monaco from 'monaco-editor';
 import { useStore, isPreviewable } from '../lib/store';
 import { registerLatex } from '../lib/latex/language.js';
 import { countWords, parseOutline } from '../lib/latex/analyze.js';
-import { quickFix } from '../lib/diagnostics.js';
+import { quickFix, problemCount } from '../lib/diagnostics.js';
 import { pathOfModel } from '../lib/markers.js';
 import { FileIcon, CloseIcon, MaximizeIcon, MinimizeIcon, EyeIcon, CodeIcon, AlertIcon } from './Icons.jsx';
 import { EditorContextMenu, FindReplaceBar, openContextMenu } from './EditorContextMenu.jsx';
@@ -68,15 +68,6 @@ function runFix(run) {
   if (run === 'set-compiler:xelatex') { s.setCompiler('xelatex'); s.toast(s.tr('编译器已切换为 xelatex', 'Compiler switched to xelatex'), 'success'); }
 }
 
-/** Number of problems across the project (tab-strip badge). */
-const issueCount = (s) => {
-  let n = 0;
-  for (const arr of Object.values(s.diagnostics.lint)) n += arr.filter((m) => m.severity !== 'hint').length;
-  const r = s.compileState.result;
-  if (r?.log) n += (r.log.errors?.length || 0);
-  return n;
-};
-
 export default function EditorPane() {
   const tabs = useStore(s => s.tabs);
   const activePath = useStore(s => s.activePath);
@@ -88,11 +79,16 @@ export default function EditorPane() {
   const toggleMaximize = useStore(s => s.toggleMaximize);
   const collabGen = useStore(s => s.collabGen);
   const maximized = useStore(s => s.layout.maximize === 'editor');
-  const issues = useStore(issueCount);
+  const issues = useStore(problemCount);
   const [dragPath, setDragPath] = useState(null);
   const [dropIdx, setDropIdx] = useState(null);
   const [fileDrag, setFileDrag] = useState(false);
   const hostRef = useRef(null);
+  const tabsRef = useRef(null);
+
+  useEffect(() => {
+    tabsRef.current?.querySelector('.editor-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activePath]);
 
   const activeTab = tabs.find(tb => tb.path === activePath);
   const canToggle = !!activeTab && !activeTab.binary && ['md', 'html', 'csv'].includes(previewKind(activeTab.path));
@@ -127,43 +123,49 @@ export default function EditorPane() {
   return (
     <>
       <div className="editor-tabs" onDragOver={(e) => { if (dragPath) e.preventDefault(); }}>
-        {tabs.map((tb, i) => (
-          <div key={tb.path}
-            draggable
-            onDragStart={(e) => { setDragPath(tb.path); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', tb.path); }}
-            onDragEnd={() => { setDragPath(null); setDropIdx(null); }}
-            onDragOver={(e) => { if (!dragPath) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dropIdx !== i) setDropIdx(i); }}
-            onDragLeave={() => setDropIdx((d) => (d === i ? null : d))}
-            onDrop={(e) => { if (!dragPath) return; e.preventDefault(); e.stopPropagation(); moveTab(dragPath, i); setDragPath(null); setDropIdx(null); }}
-            className={`editor-tab ${tb.path === activePath ? 'active' : ''} ${dropIdx === i ? 'drop-target' : ''} ${dragPath === tb.path ? 'dragging' : ''}`}
-            onClick={() => useStore.getState().setActive(tb.path)}
-            onDoubleClick={() => closeTab(tb.path)}
-            onAuxClick={(e) => { if (e.button === 1) closeTab(tb.path); }}>
-            <FileIcon className="fileicon" style={{ color: fileIconColor(tb.name) }} />
-            <span>{tb.name}</span>
-            {tb.dirty && <span className="dot" title={t('unsavedDot')} />}
-            {tb.view === 'preview' && <EyeIcon width={11} height={11} style={{ opacity: 0.6 }} />}
-            <span className="close" onClick={(e) => { e.stopPropagation(); closeTab(tb.path); }}>
-              <CloseIcon />
-            </span>
-          </div>
-        ))}
-        <div style={{ flex: 1 }} />
-        {issues > 0 && (
-          <button className="issues-badge" title={tr('打开问题面板', 'Open the problems panel')}
-            onClick={() => useStore.getState().setLayout({ logOpen: true })}>
-            <AlertIcon width={12} height={12} /> {issues}
+        <div className="editor-tab-strip" ref={tabsRef}>
+          {tabs.map((tb, i) => (
+            <div key={tb.path}
+              draggable
+              onDragStart={(e) => { setDragPath(tb.path); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', tb.path); }}
+              onDragEnd={() => { setDragPath(null); setDropIdx(null); }}
+              onDragOver={(e) => { if (!dragPath) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dropIdx !== i) setDropIdx(i); }}
+              onDragLeave={() => setDropIdx((d) => (d === i ? null : d))}
+              onDrop={(e) => { if (!dragPath) return; e.preventDefault(); e.stopPropagation(); moveTab(dragPath, i); setDragPath(null); setDropIdx(null); }}
+              className={`editor-tab ${tb.path === activePath ? 'active' : ''} ${dropIdx === i ? 'drop-target' : ''} ${dragPath === tb.path ? 'dragging' : ''}`}
+              onDoubleClick={() => closeTab(tb.path)}
+              onAuxClick={(e) => { if (e.button === 1) closeTab(tb.path); }}>
+              <button type="button" className="tab-open" title={tb.path} aria-pressed={tb.path === activePath}
+                onClick={() => useStore.getState().setActive(tb.path)}>
+                <FileIcon className="fileicon" style={{ color: fileIconColor(tb.name) }} />
+                <span className="tab-name">{tb.name}</span>
+                {tb.dirty && <span className="dot" title={t('unsavedDot')} />}
+                {tb.view === 'preview' && <EyeIcon width={11} height={11} style={{ opacity: 0.6, flex: 'none' }} />}
+              </button>
+              <button type="button" className="close" aria-label={tr(`关闭 ${tb.name}`, `Close ${tb.name}`)}
+                onClick={() => closeTab(tb.path)} onDoubleClick={(e) => e.stopPropagation()}>
+                <CloseIcon />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="editor-tab-actions">
+          {issues > 0 && (
+            <button className="issues-badge" title={tr('打开问题面板', 'Open the problems panel')}
+              onClick={() => useStore.getState().setLayout({ logOpen: true })}>
+              <AlertIcon width={12} height={12} /> {issues}
+            </button>
+          )}
+          {canToggle && (
+            <div className="seg-toggle" style={{ marginRight: 4 }}>
+              <button className={activeTab.view === 'source' ? 'on' : ''} onClick={() => setTabView(activeTab.path, 'source')} title={tr('查看源码', 'Source')}><CodeIcon width={13} height={13} /></button>
+              <button className={activeTab.view === 'preview' ? 'on' : ''} onClick={() => setTabView(activeTab.path, 'preview')} title={tr('预览', 'Preview')}><EyeIcon width={13} height={13} /></button>
+            </div>
+          )}
+          <button className="icon-btn" style={{ width: 26, height: 26 }} title={maximized ? tr('还原编辑器', 'Restore editor') : tr('最大化编辑器', 'Maximize editor')} onClick={() => toggleMaximize('editor')}>
+            {maximized ? <MinimizeIcon width={13} height={13} /> : <MaximizeIcon width={13} height={13} />}
           </button>
-        )}
-        {canToggle && (
-          <div className="seg-toggle" style={{ marginRight: 4 }}>
-            <button className={activeTab.view === 'source' ? 'on' : ''} onClick={() => setTabView(activeTab.path, 'source')} title={tr('查看源码', 'Source')}><CodeIcon width={13} height={13} /></button>
-            <button className={activeTab.view === 'preview' ? 'on' : ''} onClick={() => setTabView(activeTab.path, 'preview')} title={tr('预览', 'Preview')}><EyeIcon width={13} height={13} /></button>
-          </div>
-        )}
-        <button className="icon-btn" style={{ width: 26, height: 26 }} title={maximized ? tr('还原', 'Restore') : tr('最大化此面板', 'Maximize this pane')} onClick={() => toggleMaximize('editor')}>
-          {maximized ? <MinimizeIcon width={13} height={13} /> : <MaximizeIcon width={13} height={13} />}
-        </button>
+        </div>
       </div>
       <div className="editor-host" ref={hostRef} onDragOver={onDragOver}
         onDragLeave={(e) => { if (!hostRef.current?.contains(e.relatedTarget)) setFileDrag(false); }} onDrop={onDrop}>
@@ -217,36 +219,21 @@ function MonacoForTab({ tab }) {
   const [ready, setReady] = useState(false);
   const [syncing, setSyncing] = useState(collabActive);
   const cleanupRef = useRef(null);
+  const pendingReveal = useStore(s => s.pendingReveal?.path === tab.path ? s.pendingReveal : null);
 
   useEffect(() => { if (!registered) { registerLatex(monaco); registerActions(); registered = true; } }, []);
   useEffect(() => () => { cleanupRef.current?.(); cleanupRef.current = null; }, []);
 
-  // reveal-line (outline / problems / search)
   useEffect(() => {
-    const onReveal = (e) => {
-      const ed = editorRef.current;
-      if (!ed) return;
-      ed.revealLineInCenter(e.detail.line ?? e.detail);
-      ed.setPosition({ lineNumber: e.detail.line ?? e.detail, column: e.detail.column || 1 });
-      ed.focus();
-    };
-    window.addEventListener('csleaf:reveal-line', onReveal);
-    return () => window.removeEventListener('csleaf:reveal-line', onReveal);
-  }, []);
-
-  useEffect(() => {
-    const onJump = (e) => {
-      if (e.detail.path !== tab.path) {
-        useStore.getState().openFile(e.detail.path, true).then(() => {
-          setTimeout(() => window.dispatchEvent(new CustomEvent('csleaf:reveal-line', { detail: { line: e.detail.line, column: e.detail.column || 1 } })), 250);
-        });
-      } else {
-        window.dispatchEvent(new CustomEvent('csleaf:reveal-line', { detail: { line: e.detail.line, column: e.detail.column || 1 } }));
-      }
-    };
-    window.addEventListener('csleaf:synctex-jump', onJump);
-    return () => window.removeEventListener('csleaf:synctex-jump', onJump);
-  }, [tab.path]);
+    const ed = editorRef.current;
+    const model = ed?.getModel();
+    if (!ready || syncing || !pendingReveal || !model) return;
+    const position = model.validatePosition({ lineNumber: Number(pendingReveal.line) || 1, column: Number(pendingReveal.column) || 1 });
+    ed.setPosition(position);
+    ed.revealPositionInCenter(position);
+    ed.focus();
+    useStore.setState(s => s.pendingReveal === pendingReveal ? { pendingReveal: null } : {});
+  }, [ready, syncing, pendingReveal]);
 
   // read-only when the share is view-only
   useEffect(() => { editorRef.current?.updateOptions({ readOnly: viewOnly }); }, [viewOnly, ready]);

@@ -1,127 +1,388 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useStore } from '../lib/store';
-import { pathOfModel } from '../lib/markers.js';
-import { SparklesIcon, CopyIcon, CheckIcon, WrenchIcon, CloseIcon } from './Icons.jsx';
-import HelpButton from './HelpButton.jsx';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { aiSuggestion, useStore } from '../lib/store';
+import { sourceDiff } from '../lib/aiReview.js';
+import { SparklesIcon, CopyIcon, CheckIcon, CloseIcon, FileIcon, PlusIcon, SettingsIcon, StopIcon } from './Icons.jsx';
+import '../styles/ai.css';
 
-/** AI assistant sidebar tab: explains problems, polishes / translates selections, answers questions. */
 export default function AiPanel() {
   const lang = useStore(s => s.lang);
-  const config = useStore(s => s.ai.config);
-  const task = useStore(s => s.ai.task);
-  const activePath = useStore(s => s.activePath);
+  const { config, configStatus, configError, turns, question, attachment, includeHistory } = useStore(s => s.ai);
+  const activeTab = useStore(s => s.tabs.find(t => t.path === s.activePath));
   const isGuest = useStore(s => s.isGuest);
-  const tr = (zh, en) => (lang === 'zh' ? zh : en);
-  const [question, setQuestion] = useState('');
-  const [html, setHtml] = useState('');
-  const bodyRef = useRef(null);
-  const askRef = useRef(null);
-  const aiFocus = useStore(s => s.aiFocus);
-  useEffect(() => { if (aiFocus) { askRef.current?.focus(); } }, [aiFocus]);
+  const tr = useCallback((zh, en) => lang === 'zh' ? zh : en, [lang]);
+  const store = useStore.getState();
+  const scrollRef = useRef(null);
+  const transcriptRef = useRef(null);
+  const composerRef = useRef(null);
+  const followBottom = useRef(true);
+  const [atLatest, setAtLatest] = useState(true);
+  const [previewAttachment, setPreviewAttachment] = useState(null);
+  const last = turns.at(-1);
+  const streaming = last?.status === 'streaming';
+  const jumpToLatest = useCallback(() => {
+    followBottom.current = true;
+    const scroll = scrollRef.current;
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    setAtLatest(true);
+  }, []);
+  const revealReview = useCallback((review) => {
+    const scroll = scrollRef.current;
+    if (!scroll || !review) return;
+    const bounds = scroll.getBoundingClientRect();
+    const target = review.getBoundingClientRect();
+    if (target.top < bounds.top || target.bottom > bounds.bottom) {
+      followBottom.current = false;
+      scroll.scrollTop += target.top - bounds.top - 8;
+    }
+    review.focus({ preventScroll: true });
+  }, []);
 
-  useEffect(() => { if (!isGuest && !config) useStore.getState().loadAiConfig(); }, [isGuest, config]);
-
-  // render the answer as markdown (lazy-loaded renderer)
   useEffect(() => {
-    if (!task?.text) { setHtml(''); return; }
-    let alive = true;
-    const timer = setTimeout(() => {
-      import('../lib/markdown.js').then((m) => { if (alive) setHtml(m.renderMarkdown(task.text)); }).catch(() => { if (alive) setHtml(`<pre>${task.text}</pre>`); });
-    }, 90);
-    return () => { alive = false; clearTimeout(timer); };
-  }, [task?.text, task?.id]);
+    if (!isGuest && configStatus === 'idle') store.loadAiConfig();
+  }, [isGuest, configStatus, store.loadAiConfig]);
 
-  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [task?.text]);
+  useLayoutEffect(() => {
+    const container = scrollRef.current;
+    const transcript = transcriptRef.current;
+    if (!container || !transcript) return;
+    const follow = () => {
+      if (followBottom.current) container.scrollTop = container.scrollHeight;
+    };
+    follow();
+    const resize = new ResizeObserver(follow);
+    resize.observe(transcript);
+    return () => resize.disconnect();
+  }, [config?.enabled]);
+
+  useLayoutEffect(jumpToLatest, [last?.id, jumpToLatest]);
 
   if (isGuest) {
-    return <div className="panel-empty">{tr('AI 助手仅项目主机可用', 'The AI assistant is only available to the project owner')}</div>;
+    return <div className="panel-empty">{tr('AI 助手仅项目主机可用', 'The AI assistant is available on the host only')}</div>;
   }
-  if (!config) return <div className="panel-empty">…</div>;
+  if (configStatus === 'error' && !config) {
+    return (
+      <section className="ai-setup">
+        <h2>{tr('无法读取 AI 设置', 'Could not load AI settings')}</h2>
+        <p role="alert">{configError}</p>
+        <button className="btn small" onClick={store.loadAiConfig}>{tr('重试', 'Retry')}</button>
+      </section>
+    );
+  }
+  if (!config) return <div className="panel-empty" role="status">{tr('正在读取 AI 设置…', 'Loading AI settings…')}</div>;
   if (!config.enabled) {
     return (
-      <div className="ai-setup">
-        <div className="ai-setup-ico"><SparklesIcon width={22} height={22} /></div>
-        <div className="ai-setup-title">{tr('连接你的 AI，让排错更轻松', 'Connect an AI to make debugging easier')}</div>
-        <p>{tr('配置一次 API Key 后，可以一键解释编译错误、给出修复方法、润色和翻译选中的段落。', 'After adding an API key you can explain compile errors, get fixes, and polish or translate selected text in one click.')}</p>
-        <ul>
-          <li>{tr('错误精确到命令 + 原因与修改建议', 'Errors pinpointed, with cause and fix')}</li>
-          <li>{tr('支持智谱 GLM、DeepSeek、Kimi、通义千问、OpenAI 及本地 Ollama', 'Works with GLM, DeepSeek, Kimi, Qwen, OpenAI or local Ollama')}</li>
-          <li>{tr('密钥只保存在你自己的电脑上', 'Your key never leaves this computer')}</li>
-        </ul>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button className="btn primary" onClick={() => useStore.getState().openSettings('ai')}>
-            <WrenchIcon width={14} height={14} /> {tr('去设置', 'Open settings')}
-          </button>
-          <HelpButton context="ai" size={13} />
-        </div>
-      </div>
+      <section className="ai-setup">
+        <SparklesIcon width={22} height={22} aria-hidden="true" />
+        <h2>{tr('连接 AI 服务', 'Connect an AI provider')}</h2>
+        <p>{tr('设置服务地址和模型后，可解读编译问题、润色选区或询问 LaTeX 用法。', 'Set a provider and model to explain compile issues, polish a selection, or ask about LaTeX.')}</p>
+        <button className="btn primary small" onClick={() => store.openSettings('ai')}>
+          <SettingsIcon width={14} height={14} /> {tr('配置 AI 助手', 'Configure AI assistant')}
+        </button>
+      </section>
     );
   }
 
-  const st = useStore.getState();
-  const ask = () => {
-    const q = question.trim();
-    if (!q) return;
-    const ed = window.__csleaf_editor;
-    let selection = '';
-    try { selection = ed && pathOfModel(ed.getModel()) === activePath ? ed.getModel().getValueInRange(ed.getSelection()) : ''; } catch { /* ignore */ }
-    st.aiStart({ mode: 'ask', title: q.slice(0, 40), target: { path: activePath }, body: { mode: 'ask', instruction: q, selection, path: activePath, projectId: st.project?.id, lang } });
-    setQuestion('');
+  const canAttach = !!activeTab && !activeTab.binary && activeTab.view === 'source';
+  const provider = config.presets?.[config.provider]?.label;
+  const hasHistory = turns.some(turn => turn.status === 'done');
+  const ask = (event) => {
+    event.preventDefault();
+    if (streaming || !question.trim()) return;
+    store.aiAsk();
+    composerRef.current?.focus({ preventScroll: true });
   };
-  const copy = () => { navigator.clipboard?.writeText(task?.text || ''); st.toast(tr('已复制', 'Copied'), 'success', 1400); };
+  const trackScroll = () => {
+    const scroll = scrollRef.current;
+    const nearBottom = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 36;
+    followBottom.current = nearBottom;
+    setAtLatest(nearBottom);
+  };
+  const showingAttachment = !!attachment && previewAttachment === attachment;
 
   return (
-    <div className="ai-panel">
-      <div className="ai-body" ref={bodyRef}>
-        {!task && (
-          <div className="ai-hint">
-            <div className="ai-hint-title">{tr('怎么用', 'How to use')}<span style={{ float: 'right', marginTop: -5 }}><HelpButton context="ai" size={12} /></span></div>
-            <div>{tr('在「问题」面板点错误旁的 ✨，或在编辑器里右键 → AI 解读 / 润色 / 翻译。', 'Click ✨ next to a problem, or right-click in the editor → AI explain / polish / translate.')}</div>
+    <section className="ai-panel" aria-label={tr('AI 助手', 'AI assistant')}>
+      <header className="ai-header">
+        <div className="ai-heading">
+          <h2>{tr('AI 助手', 'AI assistant')}</h2>
+          <span className="ai-model" title={[provider, config.model].filter(Boolean).join(' · ')}>{config.model}</span>
+        </div>
+        {(turns.length > 0 || question || attachment) &&
+          <button className="icon-btn" title={tr('新对话', 'New conversation')} aria-label={tr('新对话', 'New conversation')} onClick={() => { store.closeAi(); composerRef.current?.focus(); }}>
+            <PlusIcon width={17} height={17} />
+          </button>}
+        <button className="icon-btn" title={tr('AI 设置', 'AI settings')} aria-label={tr('AI 设置', 'AI settings')} onClick={() => store.openSettings('ai')}>
+          <SettingsIcon width={16} height={16} />
+        </button>
+      </header>
+      <div className="ai-scroll-area">
+        <div className="ai-scroll" ref={scrollRef} onScroll={trackScroll} tabIndex={0} aria-label={tr('对话记录', 'Conversation')}>
+          <div className="ai-transcript" ref={transcriptRef}>
+            {turns.length === 0 &&
+              <div className="ai-empty">
+                <SparklesIcon width={20} height={20} aria-hidden="true" />
+                <h3>{tr('你想处理哪段 LaTeX？', 'What are you working on?')}</h3>
+                <p>{tr('可以直接提问。添加编辑器内容后，还可以解释、润色或翻译选区。', 'Ask a question, or attach a selection to explain, polish, or translate it.')}</p>
+              </div>}
+            {turns.map(turn => <AiTurn key={turn.id} task={turn} isLast={turn === last} tr={tr} revealReview={revealReview} />)}
+          </div>
+        </div>
+        {!atLatest && <button type="button" className="btn small ai-latest" onClick={() => { jumpToLatest(); scrollRef.current?.focus({ preventScroll: true }); }}>
+          {tr('↓ 返回最新回复', '↓ Back to latest reply')}
+        </button>}
+      </div>
+      <form className="ai-composer" onSubmit={ask}>
+        {attachment ? (
+          <div className="ai-attachment">
+            <button type="button" className="ai-attachment-preview" aria-expanded={showingAttachment}
+              title={tr('预览将发送的源码', 'Preview the source to be sent')}
+              onClick={() => setPreviewAttachment(showingAttachment ? null : attachment)}>
+              <FileIcon width={13} height={13} aria-hidden="true" />
+              {attachment.selection ? tr('选区', 'Selection') : tr('光标附近', 'Around cursor')} · {sourceLabel(attachment)}
+            </button>
+            <button type="button" className="icon-btn" title={tr('移除源码', 'Remove source')} aria-label={tr('移除源码', 'Remove source')} onClick={store.aiRemoveSource}>
+              <CloseIcon width={13} height={13} />
+            </button>
+          </div>
+        ) : canAttach && (
+          <div className="ai-source">
+            <button type="button" className="btn ghost small" disabled={streaming} onClick={store.aiAttachSource}>
+              <PlusIcon width={13} height={13} /> {tr('添加编辑器内容', 'Attach editor text')}
+            </button>
           </div>
         )}
-        {task && (
-          <div className={`ai-card ${task.status}`}>
-            <div className="ai-card-head">
-              <span className="ai-mode">{modeLabel(task.mode, tr)}</span>
-              <span className="ai-title">{task.title}</span>
-              {task.status === 'streaming'
-                ? <button className="icon-btn" style={{ width: 24, height: 24 }} title={tr('停止', 'Stop')} onClick={() => st.aiStop()}><CloseIcon width={12} height={12} /></button>
-                : <button className="icon-btn" style={{ width: 24, height: 24 }} title={tr('新对话', 'New')} onClick={() => st.closeAi()}><CloseIcon width={12} height={12} /></button>}
+        {showingAttachment &&
+          <div className="ai-context-preview">
+            <div>{tr('将发送的源码', 'Source to be sent')}</div>
+            <pre tabIndex={0}>{attachment.selection ?? attachment.context}</pre>
+          </div>}
+        {attachment?.selection?.trim() &&
+          <div className="ai-selection-actions">
+            {['explain-code', 'polish', 'translate'].map(mode => (
+              <button key={mode} type="button" className="btn small" disabled={streaming}
+                onClick={() => store.aiOnSelection(mode, attachment.path, attachment.range, attachment.selection, modeLabel(mode, tr))}>
+                {modeLabel(mode, tr)}
+              </button>
+            ))}
+          </div>}
+        <textarea ref={composerRef} value={question} rows={2} maxLength={4000}
+          aria-label={tr('向 AI 提问', 'Ask AI')}
+          placeholder={hasHistory ? tr('继续提问…', 'Ask a follow-up…') : tr('例如，如何设置表格的列宽？', 'E.g. how do I set table column widths?')}
+          onChange={(e) => store.setAiQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) ask(e);
+          }} />
+        <div className="ai-compose-controls">
+          {hasHistory && <label className="ai-history-option" title={tr('发送最近三轮已完成的对话', 'Send up to three completed turns')}>
+            <input type="checkbox" checked={includeHistory} onChange={store.toggleAiHistory} />
+            {tr('带上前文', 'Include prior turns')}
+          </label>}
+          {streaming
+            ? <button type="button" className="btn small" onClick={() => { store.aiStop(); composerRef.current?.focus({ preventScroll: true }); }}><StopIcon width={13} height={13} />{tr('停止', 'Stop')}</button>
+            : <button type="submit" className="btn primary small" disabled={!question.trim()}>{tr('发送', 'Send')}</button>}
+        </div>
+      </form>
+    </section>
+  );
+}
+
+const AiTurn = memo(function AiTurn({ task, isLast, tr, revealReview }) {
+  const [review, setReview] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState(null);
+  const [acceptStructureChange, setAcceptStructureChange] = useState(false);
+  const reviewRef = useRef(null);
+  const store = useStore.getState();
+  const suggestion = aiSuggestion(task);
+  const target = task.target;
+  const text = task.fix ? task.text.replace(/```(?:fix|json)\s*\r?\n(?:(?!```)[\s\S])*```\s*$/i, '').trimEnd() : task.text;
+  const answer = ['polish', 'translate'].includes(task.mode) && suggestion ? suggestion.replacement : text;
+  const canCopy = !!answer.trim() && task.status !== 'streaming';
+  const configError = [401, 403, 404, 409].includes(task.errorStatus) ||
+    ['ai-invalid-url', 'ai-missing-key', 'ai-missing-model', 'ai-redirect', 'ai-provider-error', 'ai-network'].includes(task.errorCode);
+  const copy = async (value = answer) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      store.toast(tr('已复制', 'Copied'), 'success', 1400);
+    } catch {
+      store.toast(tr('无法访问剪贴板，请手动复制', 'Clipboard unavailable. Copy the text manually.'), 'warn');
+    }
+  };
+  const apply = async () => {
+    setApplyError(null);
+    setApplying(true);
+    try {
+      if (await store.aiApplyEdit(task.id, acceptStructureChange)) setReview(false);
+    } catch (e) {
+      setApplyError(e);
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  useEffect(() => {
+    if (task.status === 'streaming') {
+      setReview(false);
+      setApplyError(null);
+      setAcceptStructureChange(false);
+    }
+  }, [task.status]);
+  useLayoutEffect(() => {
+    if (review) revealReview(reviewRef.current);
+  }, [review, revealReview]);
+
+  return (
+    <article className="ai-turn">
+      <div className="ai-request">
+        {task.mode !== 'ask' && <div className="ai-mode">{modeLabel(task.mode, tr)}</div>}
+        {(task.mode === 'ask' || task.title !== modeLabel(task.mode, tr)) && <div className="ai-request-text">{task.title}</div>}
+        {target?.path && <div className="ai-loc" title={target.path}>{sourceLabel(target)}</div>}
+      </div>
+      <div className="ai-answer">
+        {task.status === 'streaming' && !answer && <div className="ai-status" role="status">{tr('等待模型回复…', 'Waiting for model…')}</div>}
+        {answer && !(review && suggestion && !task.fix) && <AiAnswer text={answer} markdown={task.status === 'done' && !['polish', 'translate'].includes(task.mode)} />}
+        {task.status === 'streaming' && answer && <div className="ai-status" role="status">{tr('生成中…', 'Generating…')}</div>}
+        {task.status === 'stopped' && <div className="ai-status" role="status">{tr('已停止生成', 'Generation stopped')}</div>}
+        {task.status === 'error' && <div className="ai-error" role="alert">{task.error}</div>}
+        {(suggestion || canCopy || task.applied || (isLast && ['error', 'stopped'].includes(task.status))) &&
+          <div className="ai-actions">
+            {suggestion && <button className="btn small" aria-expanded={review} onClick={() => setReview(!review)}>
+              {review ? tr('收起修改', 'Hide changes') : tr('查看修改', 'Review changes')}
+            </button>}
+            {canCopy && !(review && suggestion) && <button className="btn small ghost" onClick={() => copy()}><CopyIcon width={13} height={13} />{tr('复制回复', 'Copy reply')}</button>}
+            {task.applied && <span className="ai-applied"><CheckIcon width={13} height={13} />{tr('已应用 · 可在编辑器中撤销', 'Applied · undo in editor')}</span>}
+            {isLast && ['error', 'stopped'].includes(task.status) &&
+              <button className="btn small" onClick={store.aiRetry}>{tr('重试', 'Retry')}</button>}
+            {task.status === 'error' && configError &&
+              <button className="btn small ghost" onClick={() => store.openSettings('ai')}>{tr('检查 AI 设置', 'Check AI settings')}</button>}
+          </div>}
+        {review && suggestion && (
+          <div className="ai-review" ref={reviewRef} tabIndex={-1} aria-label={tr('修改审查', 'Change review')}>
+            <AiSourceDiff original={suggestion.original} replacement={suggestion.replacement} line={target.range?.startLineNumber} tr={tr} />
+            {suggestion.changes.length > 0 &&
+              <div className="ai-structure-notice">
+                {tr('检测到 LaTeX 结构变化', 'Detected LaTeX structure changes')}
+                <ul>{suggestion.changes.map(change => <li key={change}>{structureName(change, tr)}</li>)}</ul>
+                {suggestion.requiresConfirmation && <label>
+                  <input type="checkbox" checked={acceptStructureChange} onChange={(e) => setAcceptStructureChange(e.target.checked)} />
+                  {tr('已检查这些变化', 'I reviewed these changes')}
+                </label>}
+              </div>}
+            {applyError && <div className="ai-error" role="alert">{applyError.message}</div>}
+            <div className="ai-actions">
+              {applyError?.code !== 'ai-source-changed' && <button className="btn small primary" onClick={apply}
+                disabled={applying || (suggestion.requiresConfirmation && !acceptStructureChange)}>{tr('确认应用', 'Apply change')}</button>}
+              {suggestion.replacement && <button className="btn small ghost" onClick={() => copy(suggestion.replacement)}>{tr('复制建议', 'Copy change')}</button>}
+              <button className="btn small ghost" onClick={() => store.goToSource(target.path, target.line, target.range?.startColumn)}>{tr('打开源码', 'Open source')}</button>
             </div>
-            {task.target?.path && <div className="ai-loc">{task.target.path}{task.target.line ? `:${task.target.line}` : ''}</div>}
-            <div className="md-body ai-text">
-              {task.status === 'streaming' && !task.text && <span className="pulse">{tr('思考中…', 'Thinking…')}</span>}
-              {html && task.mode !== 'polish' && task.mode !== 'translate' ? <div dangerouslySetInnerHTML={{ __html: html }} />
-                : <pre className="ai-plain">{task.text}</pre>}
-              {task.status === 'streaming' && task.text && <span className="ai-caret">▍</span>}
-            </div>
-            {task.status === 'error' && <div className="ai-error">{tr('请求失败：', 'Request failed: ')}{task.error}</div>}
-            {task.status === 'done' && (
-              <div className="ai-actions">
-                {task.fix && <button className="btn small primary" onClick={() => st.aiApplyFix()}><CheckIcon width={12} height={12} /> {tr('应用修复', 'Apply fix')}</button>}
-                {task.target?.range && task.text?.trim() && task.mode !== 'explain-code' && (
-                  <button className="btn small primary" onClick={() => st.aiReplaceSelection()}><CheckIcon width={12} height={12} /> {tr('替换选区', 'Replace selection')}</button>
-                )}
-                {task.text?.trim() && <button className="btn small" onClick={copy}><CopyIcon width={12} height={12} /> {tr('复制', 'Copy')}</button>}
-                {['explain-error', 'explain-lint'].includes(task.mode) && <button className="btn small" onClick={() => st.reAskAi()}>{tr('再问一句', 'Ask a follow-up')}</button>}
-              </div>
-            )}
           </div>
         )}
       </div>
-      <div className="ai-ask">
-        <input ref={askRef} value={question} placeholder={tr('问 AI：例如“这段引言怎么改更学术？”', 'Ask AI: e.g. "how can I make this intro more academic?"')}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); ask(); } }} />
-        <button className="icon-btn" title={tr('发送', 'Send')} onClick={ask}><SparklesIcon width={15} height={15} /></button>
+    </article>
+  );
+});
+
+function AiSourceDiff({ original, replacement, line, tr }) {
+  const rows = useMemo(() => sourceDiff(original, replacement, line), [original, replacement, line]);
+  const [showContext, setShowContext] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(80);
+  const removed = rows.filter(row => row.kind === 'remove').length;
+  const added = rows.filter(row => row.kind === 'add').length;
+  const context = rows.length - removed - added;
+  const visible = useMemo(() => showContext ? rows : foldDiff(rows), [rows, showContext]);
+  return (
+    <div className="ai-diff">
+      <div className="ai-diff-header">
+        <strong>{tr('源码差异', 'Source diff')}</strong>
+        <span className="ai-diff-add" title={tr('新增行', 'Added lines')}>+{added}</span>
+        <span className="ai-diff-remove" title={tr('删除行', 'Removed lines')}>−{removed}</span>
+      </div>
+      <ol className="ai-diff-lines" aria-label={tr('源码修改预览', 'Source change preview')} tabIndex={0}>
+        {visible.slice(0, visibleCount).map((row, index) => row.kind === 'fold'
+          ? <li className="ai-diff-fold" key={index}>{tr(`… ${row.count} 行未改动`, `… ${row.count} unchanged lines`)}</li>
+          : <li className={`ai-diff-line ${row.kind}`} key={index}>
+            <span className="ai-diff-line-number" title={line ? tr('文件行号', 'File line') : tr('片段内行号', 'Snippet line')}>{row.line}</span>
+            <span className="ai-diff-sign" aria-label={row.kind === 'add' ? tr('新增', 'Added') : row.kind === 'remove' ? tr('删除', 'Removed') : undefined}>
+              {row.kind === 'add' ? '+' : row.kind === 'remove' ? '−' : ' '}
+            </span>
+            <code>{row.parts ? <>{row.parts[0]}<mark>{row.parts[1]}</mark>{row.parts[2]}</> : row.text || ' '}</code>
+          </li>)}
+      </ol>
+      <div className="ai-actions">
+        {(context > 0 && (showContext || visible.some(row => row.kind === 'fold'))) &&
+          <button className="btn small ghost" aria-pressed={showContext} onClick={() => { setShowContext(!showContext); setVisibleCount(80); }}>
+            {showContext ? tr('折叠未改动行', 'Fold unchanged lines') : tr('显示未改动行', 'Show unchanged lines')}
+          </button>}
+        {visible.length > visibleCount && <button className="btn small ghost" onClick={() => setVisibleCount(visibleCount + 80)}>
+          {tr(`再显示 ${Math.min(80, visible.length - visibleCount)} 行`, `Show ${Math.min(80, visible.length - visibleCount)} more lines`)}
+        </button>}
       </div>
     </div>
   );
 }
 
+function foldDiff(rows) {
+  const visible = [];
+  for (let start = 0; start < rows.length;) {
+    if (rows[start].kind !== 'same') {
+      visible.push(rows[start++]);
+      continue;
+    }
+    let end = start + 1;
+    while (end < rows.length && rows[end].kind === 'same') end++;
+    const leadingContext = start > 0 ? 2 : 0;
+    const trailingContext = end < rows.length ? 2 : 0;
+    const hiddenCount = end - start - leadingContext - trailingContext;
+    if (hiddenCount > 1) {
+      visible.push(
+        ...rows.slice(start, start + leadingContext),
+        { kind: 'fold', count: hiddenCount },
+        ...rows.slice(end - trailingContext, end),
+      );
+    } else {
+      visible.push(...rows.slice(start, end));
+    }
+    start = end;
+  }
+  return visible;
+}
+
+function structureName(kind, tr) {
+  return {
+    math: tr('公式', 'Math'),
+    reference: tr('引用或标签', 'Citations or labels'),
+    environment: tr('环境', 'Environments'),
+    command: tr('命令或分组符号', 'Commands or grouping'),
+    comment: tr('注释', 'Comments'),
+  }[kind];
+}
+
+function AiAnswer({ text, markdown }) {
+  const [rendered, setRendered] = useState(null);
+  useEffect(() => {
+    if (!markdown) return;
+    let current = true;
+    import('../lib/markdown.js').then(({ renderMarkdown }) => {
+      if (current) setRendered({ source: text, html: renderMarkdown(text, { allowImages: false }) });
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [text, markdown]);
+
+  return markdown && rendered?.source === text
+    ? <div className="md-body ai-markdown" dangerouslySetInnerHTML={{ __html: rendered.html }} />
+    : <pre className="ai-plain">{text}</pre>;
+}
+
+function sourceLabel({ path, line, endLine, from }) {
+  const first = from || line;
+  return first ? `${path}:${first}${endLine && endLine > first ? `–${endLine}` : ''}` : path;
+}
+
 function modeLabel(mode, tr) {
   return {
-    'explain-error': tr('错误解读', 'Explain error'), 'explain-lint': tr('问题解读', 'Explain issue'),
-    polish: tr('润色', 'Polish'), translate: tr('翻译', 'Translate'), 'explain-code': tr('代码解释', 'Explain code'), ask: tr('提问', 'Ask'),
-  }[mode] || 'AI';
+    'explain-error': tr('错误解读', 'Explain error'),
+    'explain-lint': tr('问题解读', 'Explain issue'),
+    'explain-code': tr('解释代码', 'Explain code'),
+    polish: tr('润色', 'Polish'),
+    translate: tr('翻译', 'Translate'),
+  }[mode];
 }

@@ -44,7 +44,7 @@ Included files must **not** contain `\documentclass` or `\begin{document}`; the 
 
 ### Main file in multi-file projects
 
-The **Main file** dropdown in the top bar lists all .tex files. It defaults to the one with `\documentclass`; the status bar shows the current one.
+Use the arrow beside Compile and select Main file to see all .tex files. The default contains `\documentclass`. The wide-screen status bar also shows the current main file.
 
 **See also**
 

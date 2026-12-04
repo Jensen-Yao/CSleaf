@@ -15,7 +15,7 @@
 - `Ctrl+F` — find in the current file
 - `Ctrl+H` — replace in the current file
 - `Ctrl+Shift+F` — search the whole project
-- `Ctrl+P` — quick open
+- `Ctrl+P` — quick open, with optional filename:line:column
 - `Ctrl+Shift+P` — command palette
 - `Alt+S` — SyncTeX: cursor → PDF
 - `双击 PDF` — SyncTeX: PDF → source
@@ -51,7 +51,7 @@
 - `右键选区 + ` — AI polish · translate · explain (needs AI)
 - `中键点击标签页 + ` — close that tab
 
-Tip: the ⌨ icon in the top bar opens the compact shortcut card any time.
+Choose Shortcuts from More actions to open the shortcut card.
 
 ---
 

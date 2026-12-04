@@ -44,7 +44,7 @@ const DIAGNOSTIC_RE = /^(?:LaTeX|Package|Class|pdfTeX)(?: [\w@.\-]+)? (?:Warning
 const RERUN_WORD_RE = /\brerun\b|\brun again\b/i;
 const BIB_NEEDED_RE = /Citation `[^']+' on page \d+ undefined|There were undefined citations|\(re\)run (?:Biber|BibTeX)/i;
 const FATAL_RE = /^! (?:Emergency stop|Fatal error)|==> Fatal error occurred|No pages of output/m;
-const PDF_WRITTEN_RE = /Output written on ([^\s(]+\.(?:pdf|xps|dvipdfmx\.pdf)) \((\d+) pages?/;
+const PDF_WRITTEN_RE = /^Output written on (.+?\.pdf)"? \((\d+) pages?/im;
 // A pass writes these for its own sake (or for another tool) and never reads them back, so
 // their changing says nothing about whether another pass is needed. (.bcf and .run.xml
 // are biber's inputs, not the engine's; biblatex rewrites .run.xml on every pass.)
@@ -208,15 +208,15 @@ function walk(dir, depth = 0, base = '', out = []) {
  * is still byte-identical to what the build left is not an input change — this is what
  * keeps a build's own .aux/.toc/.bbl from making the next compile look necessary.
  */
-function fingerprint(dir, rootFile, outputs = null) {
+function fingerprint(dir, rootFile, outputs = null, generatedPdfs = [`${path.basename(rootFile, path.extname(rootFile))}.pdf`]) {
   const print = crypto.createHash('sha1');
   const tool = crypto.createHash('sha1');
-  const stem = path.basename(rootFile, path.extname(rootFile)).toLowerCase();
+  const outputNames = new Set(generatedPdfs.map(pathKey));
   let sources = '';
   for (const rel of walk(dir)) {
     const name = path.basename(rel).toLowerCase();
     // the compiled document is an output, not an input: it is rewritten by every compile
-    if (name === `${stem}.pdf`) continue;
+    if (outputNames.has(pathKey(rel))) continue;
     // produced by a compiler or a bibliography/index tool, never read by one
     if (isArtifact(name)) continue;
     const abs = path.join(dir, rel);
@@ -239,6 +239,8 @@ function fingerprint(dir, rootFile, outputs = null) {
   }
   return { print: print.digest('hex'), toolPrint: tool.digest('hex'), sources };
 }
+
+function pathKey(rel) { return isWindows() ? rel.toLowerCase() : rel; }
 
 // ---- the decision loop ----------------------------------------------------
 function hashes(dir, rels) {
@@ -293,6 +295,7 @@ async function settle({ dir, base, engineBin, engineArgs, tools, toolsChanged, k
   let timedOut = false;
   let error = '';
   let log = '';
+  let code = 0;
 
   for (let n = 1; n <= MAX_PASSES; n++) {
     if (isCancelled()) break;
@@ -303,6 +306,7 @@ async function settle({ dir, base, engineBin, engineArgs, tools, toolsChanged, k
     passes.push(`tex${n}`);
     if (isCancelled()) break;
     if (!r.spawned) { fatal = true; error = r.out || `could not start ${engineBin}`; break; }
+    code = r.code;
     log = readText(logFile);
     if (FATAL_RE.test(log) || !PDF_WRITTEN_RE.test(log)) { fatal = true; break; }
 
@@ -352,7 +356,7 @@ async function settle({ dir, base, engineBin, engineArgs, tools, toolsChanged, k
     onPhase?.({ phase: 'rerun', reason: wrote.length ? 'files' : 'labels' });
     if (n === MAX_PASSES) passes.push('max-passes');
   }
-  return { passes, log, fatal, timedOut, error, produced: [...produced] };
+  return { passes, log, fatal, timedOut, error, code, produced: [...produced] };
 }
 
 module.exports = {

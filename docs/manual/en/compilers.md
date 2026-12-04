@@ -37,7 +37,7 @@ pdflatex cannot handle Chinese, which needs Unicode and system fonts; xelatex an
 - the document uses packages such as `\usepackage{fontspec}` that need xelatex/lualatex
 - the output is wrong and you want to rule out the engine
 
-Click the compiler name in the top bar to switch; the choice is saved with the project.
+Use the arrow beside Compile, then select Compiler. Your choice is saved with the project.
 
 ### Engines and Chinese fonts
 

@@ -5,6 +5,15 @@
  */
 import * as monaco from 'monaco-editor';
 
+export const BOX_ONLY = new Set(['overfull', 'underfull', 'rerun', 'hyperref-token', 'hyperref-dest', 'undefined-summary']);
+
+export function problemCount({ compileState, diagnostics }) {
+  const log = compileState.result?.log;
+  let count = (log?.errors?.length || 0) + (log?.warnings?.filter(row => !BOX_ONLY.has(row.kind)).length || 0);
+  for (const list of Object.values(diagnostics.lint)) count += list.filter(row => row.severity !== 'hint').length;
+  return count;
+}
+
 // severity of rule findings as shown in the editor
 const SEV = { error: monaco.MarkerSeverity.Error, warning: monaco.MarkerSeverity.Warning, info: monaco.MarkerSeverity.Info };
 

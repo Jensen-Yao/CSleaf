@@ -8,17 +8,16 @@
 
 - **侧栏（左）** File tree, outline, bibliography, version history and the AI assistant — switch with the icons on top.
 - **编辑器（中）** Where you write, with multiple tabs.
-- **PDF 预览（右）** The compiled result with thumbnails, page navigation, search and zoom.
+- **PDF 预览（右）** The compiled result with thumbnails, page navigation, search and fit width. Use PDF options for fit page, sync, night mode and download.
 
 ### Top bar
 
 | Element | What it does |
 | --- | --- |
-| Main file | which .tex file to compile |
-| Compiler | latexmk / pdflatex / xelatex / lualatex — see [Compilers](compilers.md) |
-| Compile | compile now (`Ctrl+Enter`); becomes a stop button while running. The small arrow next to it offers **Rebuild** |
-| Share | start LAN collaboration — see [Collaboration](collab.md) |
+| Compile | Compile now (`Ctrl+Enter`). While running, the button stops compilation. |
+| Build options | Use the arrow beside Compile to select the main file or [compiler](compilers.md), or to rebuild. |
 | Layout icon | five layout presets and panel toggles |
+| More actions | Search the project, open settings and shortcuts, or start [LAN collaboration](collab.md). |
 
 ### Status bar
 

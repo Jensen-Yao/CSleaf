@@ -6,7 +6,7 @@
 
 ### Saving
 
-No need to save: edits reach disk about a second after you stop typing. A dot on the tab marks unsaved changes; `Ctrl+S` saves at once.
+Edits autosave about a second after you stop typing. A dot on the tab marks unsaved changes. Press `Ctrl+S` to save immediately. If saving fails, the source stays in the editor and the status bar offers Retry save.
 
 ### Smart completion
 
@@ -22,11 +22,13 @@ Typing `\` offers commands. More importantly, it knows your project:
 
 Open the outline icon in the sidebar to see sections, Beamer frames and float captions of the current file; click to jump.
 
+Projects reopen on the last active file. In `Ctrl+P`, type `intro.tex:36` or `intro.tex:36:5` to jump to a line or column.
+
 ### Find & replace
 
 - `Ctrl+F` — find in the current file (match count, Enter for next)
 - `Ctrl+H` — replace one by one or all, with case matching
-- `Ctrl+Shift+F` — search the whole project (regex supported)
+- `Ctrl+Shift+F` — search the whole project, then use arrow keys to pick a result and Enter to open it
 
 ### Drag & drop
 
